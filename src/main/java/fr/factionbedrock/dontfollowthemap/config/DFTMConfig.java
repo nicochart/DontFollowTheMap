@@ -53,6 +53,8 @@ public class DFTMConfig
     public boolean possessedPigs = true;
     public boolean possessedChickens = true;
     public boolean imitators = true;
+    /** Herobrine as an enderman with a TNT, in front of a haunted or hunted player (mostly at home): lit TNT breaks blocks as the game rules allow (tnt_explodes). */
+    public boolean tntEndermen = true;
     public boolean thief = true;
     public double thiefChance = 0.03D;
     public boolean tunnels = true;

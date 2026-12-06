@@ -9,6 +9,7 @@
   "entity.dontfollowthemap.possessed_chicken": "Chicken",
   "entity.dontfollowthemap.unseen": "Something",
   "entity.dontfollowthemap.imitator": "Player",
+  "entity.dontfollowthemap.disguised_enderman": "Enderman",
 
   "block.dontfollowthemap.seal": "Seal",
   "block.dontfollowthemap.seal.sealed": "The seal is cold. It is waiting for something.",

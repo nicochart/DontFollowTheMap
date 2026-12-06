@@ -34,10 +34,12 @@ import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -77,11 +79,13 @@ public class HerobrineApparitionEntity extends PathfinderMob
          */
         STALK,
         /** What an imitator hit before it had its sword turns into: it runs at the player who hit it, strikes once, hard, and vanishes. */
-        STRIKE
+        STRIKE,
+        /** Out of his enderman disguise, by the TNT it put down: he lights it, or is caught, or puts it out (see TntPrank). */
+        TNT
     }
 
     public static final float VANISH_DISTANCE = 10.0F;
-    public static final int STALK_LIFETIME = 20 * 60 * 3;
+    public static final int STALK_LIFETIME = 20 * 60 * 3, TNT_LIFETIME = 20 * 30;
     /**
      * STALK: creeping up at a walking player's pace (4.3 blocks per second, see ImitatorEntity.WALKING_SPEED), running at 7, faster than a sprinting player.
      * STRIKE: running at 7.8.
@@ -139,6 +143,8 @@ public class HerobrineApparitionEntity extends PathfinderMob
     private int webTicks;
     /** STALK, SHADE, STRIKE: how it gets to its player when they can't be walked to. */
     private final Pursuit pursuit = new Pursuit(this, Pursuit.Rise.FLOAT, new ItemStack(Items.DIAMOND_PICKAXE), this::canHit);
+    /** TNT: what he does with the TNT of his disguise. */
+    @Nullable private TntPrank prank;
 
     public HerobrineApparitionEntity(EntityType<? extends HerobrineApparitionEntity> type, Level level)
     {
@@ -175,6 +181,19 @@ public class HerobrineApparitionEntity extends PathfinderMob
         HerobrineApparitionEntity stalker = spawn(level, pos, target, Mode.STALK, STALK_LIFETIME);
         stalker.setFogging(target);
         return stalker;
+    }
+
+    /** His enderman disguise dropped by its TNT (at tnt, lit: the TNT someone else lit): he shows himself where it stood, see {@link Mode#TNT}. */
+    public static HerobrineApparitionEntity tntPrank(ServerLevel level, Entity disguise, ServerPlayer target, TntPrank.Ending ending, BlockPos tnt, @Nullable PrimedTnt lit)
+    {
+        Vec3 pos = disguise.position();
+        disguise.discard();
+        //a small puff only: he must be seen, flint and steel in hand, before he lights it
+        HauntEffects.puffOfSmoke(level, pos, 6, DFTMSounds.VANISH, 1.0F, 0.8F);
+        HauntEvents.appearSuddenly(level, pos);
+        HerobrineApparitionEntity herobrine = spawn(level, pos, target, Mode.TNT, TNT_LIFETIME);
+        herobrine.prank = new TntPrank(herobrine, ending, tnt, lit);
+        return herobrine;
     }
 
     /** Crouching on feet, behind the wall whose bottom block is wallBottom, for lifetime ticks at most: see {@link Mode#LURK}. */
@@ -256,7 +275,15 @@ public class HerobrineApparitionEntity extends PathfinderMob
         else if (this.mode == Mode.STALK) {this.stalk(level, target);}
         else if (this.mode == Mode.SHADE) {this.rush(level, target, 1.4D, 4.0F, 0.0D, new MobEffectInstance(MobEffects.BLINDNESS, 50));}
         else if (this.mode == Mode.STRIKE) {this.rush(level, target, STRIKE_SPEED, STRIKE_DAMAGE, 0.8D, null);}
+        else if (this.mode == Mode.TNT)
+        {
+            if (this.prank != null) {this.prank.tick(level, target);}
+            else {this.vanish(level, true);}
+        }
     }
+
+    /** TNT: what he does with it (null in any other mode). */
+    @Nullable public TntPrank getPrank() {return this.prank;}
 
     /** How close it must be to hit its player (STALK, SHADE, STRIKE), when they can be walked to. */
     private double reach() {return switch (this.mode) {case STALK -> STALK_REACH; case SHADE -> SHADE_REACH; case STRIKE -> STRIKE_REACH; default -> 0.0D;};}
@@ -579,6 +606,9 @@ public class HerobrineApparitionEntity extends PathfinderMob
     //cobwebs don't hold it back (it puts them in its players' way)
     @Override public void makeStuckInBlock(BlockState state, Vec3 speedMultiplier) {if (!state.is(Blocks.COBWEB)) {super.makeStuckInBlock(state, speedMultiplier);}}
     @Override public boolean isPushable() {return false;}
+    //nor explosions (he stands by the TNT he lights) nor currents move it
+    @Override public boolean ignoreExplosion(Explosion explosion) {return true;}
+    @Override public boolean isPushedByFluid() {return false;}
     @Override public void push(Entity entity) {}
     @Override protected void doPush(Entity entity) {}
     @Override public boolean removeWhenFarAway(double distSqr) {return false;}

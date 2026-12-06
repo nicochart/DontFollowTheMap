@@ -1,5 +1,6 @@
 package fr.factionbedrock.dontfollowthemap.haunting;
 
+import fr.factionbedrock.dontfollowthemap.entity.EndermanDisguiseEntity;
 import fr.factionbedrock.dontfollowthemap.entity.HerobrineApparitionEntity;
 import fr.factionbedrock.dontfollowthemap.entity.ImitatorEntity;
 import fr.factionbedrock.dontfollowthemap.entity.possessed.PossessableAnimals;
@@ -82,6 +83,36 @@ public class HauntEvents
     public static boolean hasActiveApparition(ServerPlayer player)
     {
         return !player.level().getEntitiesOfClass(HerobrineApparitionEntity.class, player.getBoundingBox().inflate(96.0D), apparition -> apparition.getTargetPlayer() == player).isEmpty();
+    }
+
+    /**
+     * Herobrine as an enderman, a TNT in its hands, right in front of the player and in their sight (see EndermanDisguiseEntity):
+     * 3.5 to 5 blocks ahead of them, the TNT going down between them. Day or night, rain or not.
+     */
+    public static boolean tntEnderman(ServerPlayer player)
+    {
+        ServerLevel level = player.level();
+        if (hasActiveApparition(player) || !level.getEntitiesOfClass(EndermanDisguiseEntity.class, player.getBoundingBox().inflate(64.0D), enderman -> enderman.isAfter(player)).isEmpty()) {return false;}
+        //straight ahead, or a little aside when there is no room there
+        for (float turn : new float[] {0.0F, 25.0F, -25.0F, 50.0F, -50.0F})
+        {
+            Vec3 ahead = Vec3.directionFromRotation(0.0F, player.getYRot() + turn);
+            for (double distance = 5.0D; distance >= 3.5D; distance -= 0.5D)
+            {
+                Vec3 spot = player.position().add(ahead.scale(distance));
+                BlockPos feet = HauntSpots.findStandableDown(level, Mth.floor(spot.x), Mth.floor(spot.z), player.getBlockY() + 2, player.getBlockY() - 2);
+                //an enderman is 3 blocks high
+                if (feet == null || !HauntSpots.isFree(level, feet.above(2))) {continue;}
+                //its TNT right in front of it, on the ground, not where the player stands
+                BlockPos tnt = BlockPos.containing(Vec3.atBottomCenterOf(feet).subtract(ahead.scale(1.2D)));
+                if (tnt.getY() != feet.getY() || !HauntSpots.isReplaceable(level, tnt) || !level.getBlockState(tnt.below()).isFaceSturdy(level, tnt.below(), Direction.UP)) {continue;}
+                if (new AABB(tnt).intersects(player.getBoundingBox())) {continue;}
+                if (!HauntSpots.canSee(level, player.getEyePosition(), Vec3.atBottomCenterOf(feet).add(0.0D, 2.55D, 0.0D))) {continue;}
+                EndermanDisguiseEntity.spawn(level, Vec3.atBottomCenterOf(feet), player, tnt);
+                return true;
+            }
+        }
+        return false;
     }
 
     //sounds only the player hears

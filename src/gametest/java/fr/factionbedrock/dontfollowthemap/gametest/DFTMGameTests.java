@@ -7,6 +7,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import fr.factionbedrock.dontfollowthemap.DontFollowTheMap;
 import fr.factionbedrock.dontfollowthemap.block.SealBlock;
 import fr.factionbedrock.dontfollowthemap.config.DFTMConfig;
+import fr.factionbedrock.dontfollowthemap.entity.EndermanDisguiseEntity;
 import fr.factionbedrock.dontfollowthemap.entity.HerobrineApparitionEntity;
 import fr.factionbedrock.dontfollowthemap.entity.HerobrineEntity;
 import fr.factionbedrock.dontfollowthemap.entity.ImitatorEntity;
@@ -82,6 +83,7 @@ import net.minecraft.world.entity.animal.pig.PigVariants;
 import net.minecraft.world.entity.animal.sheep.Sheep;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -95,6 +97,7 @@ import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.TntBlock;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.piston.PistonBaseBlock;
@@ -129,10 +132,11 @@ public class DFTMGameTests
      * Tests with players in survival run on their own (data/dontfollowthemap/test_environment): the Herobrine of any other test would fight them.
      * The ones where Herobrine fights survival players each run alone: he would draw the players of the other ones into his fight.
      * SURVIVAL_STILL: survival players, and no random ticks (lava sets nothing on fire, its light melts no snow).
+     * SURVIVAL_NO_TNT: survival players, and the tnt_explodes game rule off.
      */
     private static final String SURVIVAL_PLAYERS = "dontfollowthemap:survival_players", HEROBRINE_FIGHT = "dontfollowthemap:herobrine_fight",
             HEROBRINE_SHIELD = "dontfollowthemap:herobrine_shield", HEROBRINE_WALLS = "dontfollowthemap:herobrine_walls",
-            SURVIVAL_STILL = "dontfollowthemap:survival_no_random_ticks";
+            SURVIVAL_STILL = "dontfollowthemap:survival_no_random_ticks", SURVIVAL_NO_TNT = "dontfollowthemap:survival_no_tnt";
 
     //progression and saving
     @GameTest
@@ -1882,6 +1886,138 @@ public class DFTMGameTests
                 })
                 .thenSucceed();
     }
+
+    //Herobrine as an enderman with a TNT
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 300, skyAccess = true, padding = 12)
+    public void tntEndermanPutsItsTntDownThenHerobrineLightsIt(GameTestHelper helper)
+    {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = tntPlayer(helper);
+        EndermanDisguiseEntity enderman = tntEnderman(helper, player);
+        helper.assertTrue(enderman.getCarriedBlock() != null && enderman.getCarriedBlock().is(Blocks.TNT) && enderman.distanceTo(player) < 6.0D, "In front of the player, it must hold a TNT");
+        BlockPos tnt = enderman.getTnt();
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(level.getBlockState(tnt).is(Blocks.TNT) && enderman.getCarriedBlock() == null, "It must put its TNT down"))
+                .thenWaitUntil(() -> helper.assertTrue(enderman.isRemoved() && herobrineWith(helper, Items.FLINT_AND_STEEL) != null, "Then Herobrine must show himself, flint and steel in hand"))
+                .thenWaitUntil(() -> helper.assertTrue(!litTnt(helper, tnt).isEmpty() && !level.getBlockState(tnt).is(Blocks.TNT), "He must light the TNT"))
+                .thenWaitUntil(() -> helper.assertTrue(tntHerobrines(helper).isEmpty(), "Then he must be gone"))
+                .thenExecute(() ->
+                {
+                    litTnt(helper, tnt).forEach(Entity::discard);
+                    removePlayer(player);
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 100, skyAccess = true, padding = 12)
+    public void tntEndermanHitByThePlayerTurnsIntoAStalker(GameTestHelper helper)
+    {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = tntPlayer(helper);
+        EndermanDisguiseEntity enderman = tntEnderman(helper, player);
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> enderman.hurtServer(level, level.damageSources().playerAttack(player), 5.0F))
+                .thenWaitUntil(() -> helper.assertTrue(enderman.isRemoved() && !stalkersAfter(helper, player).isEmpty(), "Hit, it must turn into Herobrine's stalker"))
+                .thenExecute(() ->
+                {
+                    stalkersAfter(helper, player).forEach(Entity::discard);
+                    removePlayer(player);
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 200, skyAccess = true, padding = 12)
+    public void tntBrokenInTimeShowsHerobrineThenHeIsGone(GameTestHelper helper)
+    {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = tntPlayer(helper);
+        EndermanDisguiseEntity enderman = tntEnderman(helper, player);
+        BlockPos tnt = enderman.getTnt();
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(level.getBlockState(tnt).is(Blocks.TNT), "It must put its TNT down"))
+                .thenExecute(() -> level.destroyBlock(tnt, true, player))
+                .thenWaitUntil(() -> helper.assertTrue(enderman.isRemoved() && herobrineWith(helper, Items.FLINT_AND_STEEL) != null, "The TNT broken, Herobrine must show himself at once, flint and steel in hand"))
+                .thenWaitUntil(() -> helper.assertTrue(tntHerobrines(helper).isEmpty() && litTnt(helper, tnt).isEmpty(), "Then he must be gone, without lighting anything"))
+                .thenExecute(() -> removePlayer(player))
+                .thenSucceed();
+    }
+
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 600, skyAccess = true, padding = 12)
+    public void tntLitByThePlayerIsPutOutAndHerobrineBringsThemOne(GameTestHelper helper)
+    {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = tntPlayer(helper);
+        player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 60, 4));
+        EndermanDisguiseEntity enderman = tntEnderman(helper, player);
+        BlockPos tnt = enderman.getTnt();
+        BlockState floor = level.getBlockState(tnt.below());
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(level.getBlockState(tnt).is(Blocks.TNT), "It must put its TNT down"))
+                //lit by the player, as their flint and steel would
+                .thenExecute(() ->
+                {
+                    helper.assertTrue(TntBlock.prime(level, tnt, player, new ItemStack(Items.FLINT_AND_STEEL)), "The player must be able to light it");
+                    level.setBlock(tnt, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL_IMMEDIATE);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(enderman.isRemoved() && level.getBlockState(tnt).is(Blocks.WATER), "Herobrine must show himself and pour water on it"))
+                .thenWaitUntil(() -> helper.assertTrue(litTnt(helper, tnt).isEmpty(), "The TNT must go off"))
+                .thenExecute(() -> helper.assertTrue(level.getBlockState(tnt.below()) == floor && level.getBlockState(tnt.below().north()) == floor && level.getBlockState(tnt.below().south()) == floor, "In the water, it must break nothing"))
+                .thenWaitUntil(() -> helper.assertTrue(!level.getFluidState(tnt).isSource(), "He must take his water back"))
+                .thenWaitUntil(() -> helper.assertTrue(!level.getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(4.0D), item -> item.getItem().is(Items.TNT) && item.getItem().getHoverName().getString().equals("DIY")).isEmpty(), "Then he must bring the player a TNT of their own: DIY"))
+                .thenWaitUntil(() -> helper.assertTrue(tntHerobrines(helper).isEmpty(), "And be gone"))
+                .thenExecute(() ->
+                {
+                    level.getEntitiesOfClass(ItemEntity.class, helper.getBounds().inflate(8.0D)).forEach(Entity::discard);
+                    removePlayer(player);
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(environment = SURVIVAL_NO_TNT, maxTicks = 300, skyAccess = true, padding = 12)
+    public void tntDisabledByTheGameRuleIsNotLit(GameTestHelper helper)
+    {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = tntPlayer(helper);
+        EndermanDisguiseEntity enderman = tntEnderman(helper, player);
+        BlockPos tnt = enderman.getTnt();
+        boolean[] tried = {false};
+        helper.onEachTick(() -> tried[0] |= herobrineWith(helper, Items.FLINT_AND_STEEL) != null);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(tried[0] && tntHerobrines(helper).isEmpty(), "Herobrine must try to light it, then be gone"))
+                .thenExecute(() ->
+                {
+                    helper.assertTrue(litTnt(helper, tnt).isEmpty() && level.getBlockState(tnt).is(Blocks.TNT), "With TNT off (tnt_explodes), it must stay as it is, like a player's");
+                    level.setBlock(tnt, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                    removePlayer(player);
+                })
+                .thenSucceed();
+    }
+
+    /** In a corner of the walled test area, facing across it: room for an enderman in front of them. */
+    private static ServerPlayer tntPlayer(GameTestHelper helper)
+    {
+        floor(helper, 0, 7, Blocks.STONE);
+        return survivalPlayer(helper, 4, 1, 1, 0.0F);
+    }
+
+    private static EndermanDisguiseEntity tntEnderman(GameTestHelper helper, ServerPlayer player)
+    {
+        helper.assertTrue(HauntEvents.tntEnderman(player), "There must be room for the enderman in front of the player");
+        return helper.getLevel().getEntitiesOfClass(EndermanDisguiseEntity.class, helper.getBounds().inflate(8.0D), enderman -> enderman.isAfter(player)).getFirst();
+    }
+
+    private static List<HerobrineApparitionEntity> tntHerobrines(GameTestHelper helper)
+    {
+        return helper.getLevel().getEntitiesOfClass(HerobrineApparitionEntity.class, helper.getBounds().inflate(8.0D), apparition -> apparition.getMode() == HerobrineApparitionEntity.Mode.TNT);
+    }
+
+    @Nullable private static HerobrineApparitionEntity herobrineWith(GameTestHelper helper, Item item)
+    {
+        return tntHerobrines(helper).stream().filter(herobrine -> herobrine.getMainHandItem().is(item)).findFirst().orElse(null);
+    }
+
+    private static List<PrimedTnt> litTnt(GameTestHelper helper, BlockPos tnt) {return helper.getLevel().getEntitiesOfClass(PrimedTnt.class, new AABB(tnt).inflate(2.0D));}
 
     /** A stalker after this player, standing there (x and z of the test area, on its floor). */
     private static HerobrineApparitionEntity stalker(GameTestHelper helper, ServerPlayer player, double x, double z)

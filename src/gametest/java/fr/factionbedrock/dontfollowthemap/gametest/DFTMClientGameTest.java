@@ -308,6 +308,16 @@ public class DFTMClientGameTest implements FabricClientGameTest
             context.takeScreenshot("dftm_herobrine_cobweb");
             discardEverythingButPlayers(server);
             server.runCommand("fill -2 -60 4 3 -59 10 minecraft:air replace minecraft:cobweb");
+            //Herobrine as an enderman, a TNT in its hands, right in front of the player; then himself, flint and steel in hand
+            server.runCommand("tp @a 0.5 -60 0.5 0 0");
+            server.runOnServer(minecraftServer -> check(HauntEvents.tntEnderman(minecraftServer.getPlayerList().getPlayers().getFirst()), "There must be room for the enderman in front of the player"));
+            context.waitTicks(10);
+            context.takeScreenshot("dftm_tnt_enderman");
+            context.waitFor(client -> clientStalker(client, herobrine -> herobrine.getMainHandItem().is(Items.FLINT_AND_STEEL)), 20 * 8);
+            context.waitTicks(7);
+            context.takeScreenshot("dftm_tnt_herobrine");
+            discardEverythingButPlayers(server);
+            server.runCommand("fill -3 -60 -3 4 -59 8 minecraft:air replace minecraft:tnt");
             server.runCommand("tp @a 0.5 -60 0.5 180 0");
             server.runCommand("effect clear @a");
             context.waitFor(client -> HauntedScreen.strength() == 0.0F, 20 * 10);

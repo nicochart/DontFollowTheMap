@@ -54,7 +54,7 @@ public class HauntingDirector
     private static final long RETRY_DELAY = 20L * 30L;
     private static final long MAP_REPLACEMENT_DELAY = HauntingData.DAY * 2L;
 
-    public enum Event {SIGHTING, STALK, TORCHES, SIGN, BUILD, POSSESSION, IMITATOR}
+    public enum Event {SIGHTING, STALK, TORCHES, SIGN, BUILD, POSSESSION, IMITATOR, ENDERMAN}
 
     /** Players whose next mined drops will be stolen no matter what (set by the command, kept until it happens). */
     private static final Set<UUID> FORCED_THEFTS = new HashSet<>();
@@ -161,11 +161,13 @@ public class HauntingDirector
         long now = now(player.level().getServer());
         if (stage >= HauntingData.HAUNTED && isMapDue(player, data, now) && DFTMConfig.get().sightings && HauntEvents.sighting(player, stage, true)) {return true;}
 
+        //some events rather happen at home
+        boolean atHome = player.level().getChunkAt(player.blockPosition()).getInhabitedTime() >= HauntSpots.MIN_HOME_INHABITED_TIME;
         List<Event> candidates = new ArrayList<>();
         List<Integer> weights = new ArrayList<>();
         for (Event event : Event.values())
         {
-            int weight = weight(event, stage);
+            int weight = weight(event, stage, atHome);
             if (weight > 0) {candidates.add(event); weights.add(weight);}
         }
         //weighted draw without replacement: if the drawn event can't happen right now, try another one
@@ -181,7 +183,7 @@ public class HauntingDirector
         return false;
     }
 
-    private static int weight(Event event, int stage)
+    private static int weight(Event event, int stage, boolean atHome)
     {
         DFTMConfig config = DFTMConfig.get();
         boolean enabled = switch (event)
@@ -192,13 +194,14 @@ public class HauntingDirector
             case BUILD -> config.builds;
             case POSSESSION -> !PossessableAnimals.enabled().isEmpty();
             case IMITATOR -> config.imitators;
+            case ENDERMAN -> config.tntEndermen;
         };
         if (!enabled) {return 0;}
         return switch (stage)
         {
             case HauntingData.WATCHED -> switch (event) {case SIGHTING -> 6; case TORCHES -> 3; default -> 0;};
-            case HauntingData.HAUNTED -> switch (event) {case SIGHTING -> 5; case TORCHES, SIGN -> 3; case BUILD, POSSESSION, IMITATOR -> 2; default -> 0;};
-            default -> switch (event) {case SIGHTING, STALK, TORCHES, BUILD, POSSESSION, IMITATOR -> 3; case SIGN -> 2;};
+            case HauntingData.HAUNTED -> switch (event) {case SIGHTING -> 5; case TORCHES, SIGN -> 3; case BUILD, POSSESSION, IMITATOR -> 2; case ENDERMAN -> atHome ? 3 : 1; default -> 0;};
+            default -> switch (event) {case SIGHTING, STALK, TORCHES, BUILD, POSSESSION, IMITATOR -> 3; case SIGN -> 2; case ENDERMAN -> atHome ? 3 : 1;};
         };
     }
 
@@ -214,6 +217,7 @@ public class HauntingDirector
             case BUILD -> HauntEvents.build(player);
             case POSSESSION -> HauntEvents.possessAnimal(player, PossessableAnimals.enabled()) != null;
             case IMITATOR -> HauntEvents.imitator(player);
+            case ENDERMAN -> HauntEvents.tntEnderman(player);
         };
     }
 

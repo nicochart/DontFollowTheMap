@@ -11,6 +11,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.minecraft.client.renderer.entity.ChickenRenderer;
 import net.minecraft.client.renderer.entity.CowRenderer;
+import net.minecraft.client.renderer.entity.EndermanRenderer;
 import net.minecraft.client.renderer.entity.NoopRenderer;
 import net.minecraft.client.renderer.entity.PigRenderer;
 import net.minecraft.client.renderer.entity.SheepRenderer;
@@ -21,6 +22,7 @@ public class DontFollowTheMapClient implements ClientModInitializer
     {
         EntityRendererRegistry.register(DFTMEntities.APPARITION, HerobrineRenderer::new);
         EntityRendererRegistry.register(DFTMEntities.HEROBRINE, HerobrineRenderer::new);
+        EntityRendererRegistry.register(DFTMEntities.DISGUISED_ENDERMAN, EndermanRenderer::new);
         //exactly the vanilla animals: same models, same textures, same wool colors, variants and saddles
         EntityRendererRegistry.register(DFTMEntities.POSSESSED_SHEEP, SheepRenderer::new);
         EntityRendererRegistry.register(DFTMEntities.POSSESSED_COW, CowRenderer::new);
