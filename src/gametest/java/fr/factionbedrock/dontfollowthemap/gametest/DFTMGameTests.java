@@ -1395,6 +1395,71 @@ public class DFTMGameTests
     }
 
     @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 300, skyAccess = true, padding = 16)
+    public void stalkerDigsThroughAWallRatherThanGoingTheLongWayRound(GameTestHelper helper)
+    {
+        floor(helper, -6, 13, Blocks.STONE);
+        removeBarriers(helper);
+        //a room open on its far side, the player's back to the wall facing its door: the stalker right behind that wall
+        List<BlockPos> backWall = new ArrayList<>();
+        for (int x = 1; x <= 7; x++)
+        {
+            for (int z = 2; z <= 9; z++)
+            {
+                for (int y = 1; y <= 3; y++)
+                {
+                    boolean wall = y == 3 || x == 1 || x == 7 || z == 2 || z == 9 && x != 4;
+                    if (!wall) {continue;}
+                    BlockPos pos = place(helper, x, y, z, Blocks.COBBLESTONE);
+                    if (z == 2 && y < 3) {backWall.add(pos);}
+                }
+            }
+        }
+        ServerPlayer player = survivalPlayer(helper, 4, 1, 3, 0.0F);
+        player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 60, 1));
+        HerobrineApparitionEntity stalker = stalker(helper, player, 4.5D, 0.5D);
+        //whether it went past a side of the room (round it)
+        boolean[] wentRound = {false};
+        helper.onEachTick(() ->
+        {
+            Vec3 pos = helper.relativeVec(stalker.position());
+            wentRound[0] |= pos.x < 1.0D || pos.x > 8.0D;
+        });
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(player.getHealth() < player.getMaxHealth(), "The stalker must get to the player and strike them"))
+                .thenExecute(() ->
+                {
+                    helper.assertTrue(!wentRound[0], "Rather than going all the way round the room, it must dig through the wall");
+                    helper.assertTrue(backWall.stream().anyMatch(helper.getLevel()::isEmptyBlock), "The wall behind the player must have a hole");
+                    stalker.discard();
+                    removePlayer(player);
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 300, skyAccess = true, padding = 16)
+    public void stalkerWalksRoundAShortWall(GameTestHelper helper)
+    {
+        floor(helper, -6, 13, Blocks.STONE);
+        removeBarriers(helper);
+        List<BlockPos> wall = new ArrayList<>();
+        for (int x = 3; x <= 5; x++) {for (int y = 1; y <= 2; y++) {wall.add(place(helper, x, y, 3, Blocks.COBBLESTONE));}}
+        ServerPlayer player = survivalPlayer(helper, 4, 1, 6, 0.0F);
+        player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 60, 1));
+        HerobrineApparitionEntity stalker = stalker(helper, player, 4.5D, 0.5D);
+        boolean[] mined = {false};
+        helper.onEachTick(() -> mined[0] |= stalker.getMainHandItem().is(Items.DIAMOND_PICKAXE));
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(player.getHealth() < player.getMaxHealth(), "The stalker must get to the player and strike them"))
+                .thenExecute(() ->
+                {
+                    helper.assertTrue(!mined[0] && wall.stream().noneMatch(helper.getLevel()::isEmptyBlock), "A few steps round it, a wall must be walked round, not dug through");
+                    stalker.discard();
+                    removePlayer(player);
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 300, skyAccess = true, padding = 16)
     public void stalkerMinesThePillarFromUnderAPlayer(GameTestHelper helper)
     {
         floor(helper, -6, 13, Blocks.STONE);

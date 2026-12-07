@@ -36,7 +36,7 @@ import java.util.List;
 import java.util.function.Predicate;
 
 /**
- * How Herobrine (his apparitions, himself) and the imitator get to a player they can't walk to (no complete path for 2 seconds).
+ * How Herobrine (his apparitions, himself) and the imitator get to a player they can't walk to (no complete path for 2 seconds), or only a long way round.
  * A pickaxe in hand, they mine what stands in between, the block cracking as under a player's pickaxe, only as far as needed:
  * once there is a hole they can hit them through, from as far as a player could, they do. A player standing high (a pillar, a ledge)
  * gets what they stand on mined from under their feet as soon as it is within a player's reach; until it is, Herobrine floats up beside their pillar
@@ -52,6 +52,8 @@ public class Pursuit
 
     /** Without a complete path for this long, it finds another way (paths are looked for this often). */
     private static final int UNREACHABLE_TICKS = 40, PATH_CHECK_INTERVAL = 10;
+    /** A path this many times as long as straight to the target, and this many blocks longer at least, is a long way round: digging straight there is shorter. */
+    private static final double LONG_WAY_RATIO = 3.0D, LONG_WAY_EXTRA = 8.0D;
     /** A player's reach: the blocks it can mine, and how far it hits through a hole. */
     public static final double MINING_REACH = 4.5D, HOLE_REACH = 3.0D;
     /** A target this much higher stands on something that can't be walked up (a pillar, a ledge). */
@@ -72,6 +74,8 @@ public class Pursuit
     /** Whether it can hit the target from where it is, its own way. */
     private final Predicate<LivingEntity> canHit;
     private int unreachableTicks;
+    /** Whether only a long way round leads to the target (see LONG_WAY_RATIO): it goes straight there, digging, instead. */
+    private boolean longWayRound;
     @Nullable private BlockPos mining;
     private float miningProgress;
     /** What it held before taking a tool out (put back once done). */
@@ -90,27 +94,48 @@ public class Pursuit
         this.canHit = canHit;
     }
 
-    /**
-     * Whether a complete path leads to where the target stands, or will land: on the edge of a pillar, their middle may be over the void,
-     * and a path to the ground under it is no path to them.
-     */
+    /** Whether a complete path leads to where the target stands, or will land (see pathTo). */
     public static boolean canWalkTo(ServerLevel level, PathfinderMob mob, LivingEntity target)
     {
-        BlockPos support = support(level, target);
-        Path path = support == null ? mob.getNavigation().createPath(target, 0) : mob.getNavigation().createPath(new BlockPos(support.getX(), target.getBlockY(), support.getZ()), 0);
+        Path path = pathTo(level, mob, target);
         return path != null && path.canReach();
     }
 
-    /** Called every tick while its owner is after this target: whether they can still be walked to (looked for from the ground only, not while swimming). */
+    /** The path to where the target stands, or will land: on the edge of a pillar, their middle may be over the void, and a path to the ground under it is no path to them. */
+    @Nullable private static Path pathTo(ServerLevel level, PathfinderMob mob, LivingEntity target)
+    {
+        BlockPos support = support(level, target);
+        return support == null ? mob.getNavigation().createPath(target, 0) : mob.getNavigation().createPath(new BlockPos(support.getX(), target.getBlockY(), support.getZ()), 0);
+    }
+
+    /**
+     * Called every tick while its owner is after this target: whether they can still be walked to (looked for from the ground only, not while swimming).
+     * Only a long way round leads to them: it gets to them another way at once.
+     */
     public void track(ServerLevel level, LivingEntity target)
     {
         if (!this.mob.onGround() || this.isInLiquid() || this.mob.tickCount % PATH_CHECK_INTERVAL != 0) {return;}
-        if (!canWalkTo(level, this.mob, target)) {this.unreachableTicks = Math.min(UNREACHABLE_TICKS, this.unreachableTicks + PATH_CHECK_INTERVAL);}
+        Path path = pathTo(level, this.mob, target);
+        boolean walkable = path != null && path.canReach();
+        this.longWayRound = walkable && this.isLongWayRound(path, target);
+        if (this.longWayRound) {this.unreachableTicks = UNREACHABLE_TICKS;}
+        else if (!walkable) {this.unreachableTicks = Math.min(UNREACHABLE_TICKS, this.unreachableTicks + PATH_CHECK_INTERVAL);}
         else if (this.unreachableTicks > 0) {this.reset(level);}
     }
 
-    /** Whether it gets to the target another way: they can't be walked to, it is floating towards them already, or Herobrine is swimming. */
-    public boolean isActive() {return this.unreachableTicks >= UNREACHABLE_TICKS || this.floating || this.isInLiquid();}
+    /** Whether that path is a long way round: LONG_WAY_RATIO times as long as straight to the target, and LONG_WAY_EXTRA blocks longer at least. */
+    private boolean isLongWayRound(Path path, LivingEntity target)
+    {
+        double straight = this.mob.position().distanceTo(target.position()), length = 0.0D;
+        for (int i = 1; i < path.getNodeCount(); i++) {length += path.getNode(i - 1).distanceTo(path.getNode(i));}
+        return length > straight * LONG_WAY_RATIO && length > straight + LONG_WAY_EXTRA;
+    }
+
+    /**
+     * Whether it gets to the target another way: they can't be walked to, or only a long way round (unless it got stuck going straight there:
+     * then it goes round after all), it is floating towards them already, or Herobrine is swimming.
+     */
+    public boolean isActive() {return this.unreachableTicks >= UNREACHABLE_TICKS && !(this.longWayRound && this.isStuck()) || this.floating || this.isInLiquid();}
 
     /** Herobrine in water or lava, even shallow (a current would push him back): he goes straight at them, as through the air. */
     private boolean isInLiquid() {return this.rise == Rise.FLOAT && this.mob.isInLiquid();}
@@ -169,6 +194,7 @@ public class Pursuit
         if (this.floating) {this.land();}
         this.pillarBase = null;
         this.unreachableTicks = 0;
+        this.longWayRound = false;
         this.idleTicks = 0;
         this.closest = Double.MAX_VALUE;
     }
@@ -426,11 +452,11 @@ public class Pursuit
 
     private boolean hasGroundBelow(ServerLevel level) {return !isOpen(level, BlockPos.containing(this.mob.getX(), this.mob.getY() - 0.2D, this.mob.getZ()));}
 
-    /** Along the path as far as it goes (looked for again now and then), then digging on. */
+    /** Along the path as far as it goes (looked for again now and then), then digging on; digging straight there rather than going a long way round. */
     private void getCloser(ServerLevel level, LivingEntity target)
     {
-        if (!this.mob.getNavigation().isDone()) {return;}
-        if (this.mob.tickCount % 40 == 0 && this.walkTo(target.position())) {return;}
+        if (this.longWayRound) {this.mob.getNavigation().stop();}
+        else if (!this.mob.getNavigation().isDone() || this.mob.tickCount % 40 == 0 && this.walkTo(target.position())) {return;}
         this.digTowards(level, target);
     }
 
