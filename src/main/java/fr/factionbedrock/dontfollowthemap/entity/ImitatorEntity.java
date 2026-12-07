@@ -37,7 +37,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.Block;
@@ -349,7 +348,7 @@ public class ImitatorEntity extends PathfinderMob
         this.stepTicks = Mth.nextInt(this.random, 60, 160);
         this.getLookControl().setLookAt(Vec3.atCenterOf(this.workstation));
         //the right click
-        this.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
+        this.swing(InteractionHand.MAIN_HAND);
         if (setContainerOpen(level, this.workstation, true)) {this.openedContainer = this.workstation;}
     }
 
@@ -423,7 +422,7 @@ public class ImitatorEntity extends PathfinderMob
         if (!DoorBlock.isWoodenDoor(state) || !(state.getBlock() instanceof DoorBlock door) || door.isOpen(state)) {return;}
         BlockPos lower = state.getValue(DoorBlock.HALF) == DoubleBlockHalf.LOWER ? pos.immutable() : pos.below();
         this.getLookControl().setLookAt(lower.getX() + 0.5D, lower.getY() + 1.0D, lower.getZ() + 0.5D);
-        this.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
+        this.swing(InteractionHand.MAIN_HAND);
         door.setOpen(this, level, state, pos, true);
         if (!this.openedDoors.contains(lower)) {this.openedDoors.add(lower);}
     }
@@ -466,7 +465,7 @@ public class ImitatorEntity extends PathfinderMob
             BlockState state = level.getBlockState(door);
             if (state.getBlock() instanceof DoorBlock block && block.isOpen(state) && !isDoorwayTaken(level, door))
             {
-                this.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
+                this.swing(InteractionHand.MAIN_HAND);
                 block.setOpen(this, level, state, door, false);
             }
         }
@@ -560,7 +559,7 @@ public class ImitatorEntity extends PathfinderMob
         }
         this.getLookControl().setLookAt(table != null ? Vec3.atCenterOf(table) : prey.getEyePosition());
         //taking the materials out, then the sword
-        if (++this.craftingTicks == CRAFTING_TICKS / 2) {this.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);}
+        if (++this.craftingTicks == CRAFTING_TICKS / 2) {this.swing(InteractionHand.MAIN_HAND);}
         if (this.craftingTicks >= CRAFTING_TICKS) {this.arm(level);}
     }
 
@@ -571,7 +570,7 @@ public class ImitatorEntity extends PathfinderMob
         this.craftingTicks = 0;
         if (table != null) {this.getLookControl().setLookAt(Vec3.atCenterOf(table));}
         //the right click
-        this.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
+        this.swing(InteractionHand.MAIN_HAND);
     }
 
     private void arm(ServerLevel level)
@@ -602,7 +601,7 @@ public class ImitatorEntity extends PathfinderMob
             BlockPos pos = this.blockPosition().relative(side);
             if (!HauntSpots.isReplaceable(level, pos) || !level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP) || !level.isUnobstructed(table, pos, CollisionContext.empty())) {continue;}
             this.getLookControl().setLookAt(Vec3.atCenterOf(pos));
-            this.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
+            this.swing(InteractionHand.MAIN_HAND);
             level.setBlock(pos, table, Block.UPDATE_ALL);
             SoundType sound = table.getSoundType();
             level.playSound(null, pos, sound.getPlaceSound(), SoundSource.BLOCKS, (sound.getVolume() + 1.0F) / 2.0F, sound.getPitch() * 0.8F);
@@ -641,7 +640,7 @@ public class ImitatorEntity extends PathfinderMob
         if (inReach && this.attackCooldown == 0 && this.hasLineOfSight(prey))
         {
             boolean shielded = Players.isShieldedFrom(prey, this);
-            this.swingForAttack(InteractionHand.MAIN_HAND);
+            this.swing(InteractionHand.MAIN_HAND);
             //their shield stops it (a sword doesn't knock it aside): it keeps hitting, but not for ever
             if (!this.doHurtTarget(level, prey) && shielded && ++this.parriedBlows >= PARRIED_BLOWS)
             {

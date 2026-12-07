@@ -19,17 +19,18 @@ public class SignWriter
     {
         List<Component> messages = new ArrayList<>(lines);
         while (messages.size() < 4) {messages.add(Component.empty());}
-        SignText text = new SignText(messages, messages, DyeColor.BLACK, glowing);
+        Component[] array = messages.toArray(Component[]::new);
+        SignText text = new SignText(array, array, DyeColor.BLACK, glowing);
         if (sign.getLevel() != null)
         {
-            sign.setText(text, net.minecraft.world.level.block.entity.SignTextSlot.FRONT);
+            sign.setText(text, true);
             sign.setWaxed(true);
         }
         else
         {
             //block entities of chunks being generated have no level yet, and setText would try to notify it
             TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
-            output.store("front_text", SignText.CODEC, text);
+            output.store("front_text", SignText.DIRECT_CODEC, text);
             output.putBoolean("is_waxed", true);
             sign.loadCustomOnly(TagValueInput.create(ProblemReporter.DISCARDING, registries, output.buildResult()));
         }

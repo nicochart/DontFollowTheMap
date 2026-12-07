@@ -58,7 +58,7 @@ public class SealEvents
         ItemStack map = SealMaps.create(player.level(), player.blockPosition());
         if (map == null) {return false;}
         if (!player.getInventory().add(map)) {player.spawnAtLocation(player.level(), map);}
-        player.sendOverlayMessage(Component.translatable("message.dontfollowthemap.map_in_pocket").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+        player.displayClientMessage(Component.translatable("message.dontfollowthemap.map_in_pocket").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC), true);
         player.level().playSound(null, player.getX(), player.getY(), player.getZ(), DFTMSounds.WHISPER, SoundSource.HOSTILE, 0.7F, 1.0F);
         HauntingData.get(player).mapDeliveredAt = HauntingDirector.now(player.level().getServer());
         return true;
@@ -73,7 +73,7 @@ public class SealEvents
 
         level.playSound(null, sealPos, DFTMSounds.SEAL_BREAK, SoundSource.HOSTILE, 3.0F, 1.0F);
         level.sendParticles(ParticleTypes.SCULK_SOUL, sealPos.getX() + 0.5D, sealPos.getY() + 1.0D, sealPos.getZ() + 0.5D, 30, 0.4D, 0.2D, 0.4D, 0.08D);
-        player.sendOverlayMessage(Component.translatable("message.dontfollowthemap.seal_broken").withStyle(ChatFormatting.DARK_RED, ChatFormatting.ITALIC));
+        player.displayClientMessage(Component.translatable("message.dontfollowthemap.seal_broken").withStyle(ChatFormatting.DARK_RED, ChatFormatting.ITALIC), true);
         startSummoning(level, sealPos);
     }
 
@@ -82,7 +82,7 @@ public class SealEvents
     {
         if (findHerobrine(level, sealPos) != null)
         {
-            player.sendOverlayMessage(Component.translatable("message.dontfollowthemap.already_here").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+            player.displayClientMessage(Component.translatable("message.dontfollowthemap.already_here").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC), true);
             return;
         }
         HauntingData.get(player).sealState = HauntingData.FREED;

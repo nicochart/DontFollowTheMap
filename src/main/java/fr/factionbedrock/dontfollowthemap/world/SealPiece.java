@@ -11,7 +11,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
@@ -107,7 +106,7 @@ public class SealPiece extends StructurePiece
         this.placeBlock(level, DFTMBlocks.SEAL.defaultBlockState(), CENTER, 1, CENTER, chunkBB);
         BlockState chainX = Blocks.IRON_CHAIN.defaultBlockState().setValue(ChainBlock.AXIS, Direction.Axis.X);
         BlockState chainZ = Blocks.IRON_CHAIN.defaultBlockState().setValue(ChainBlock.AXIS, Direction.Axis.Z);
-        BlockState anchorCandle = Blocks.DYED_CANDLE.pick(DyeColor.WHITE).defaultBlockState().setValue(CandleBlock.LIT, true);
+        BlockState anchorCandle = Blocks.WHITE_CANDLE.defaultBlockState().setValue(CandleBlock.LIT, true);
         for (int offset = 1; offset <= 3; offset++)
         {
             this.placeBlock(level, chainX, CENTER - offset, 1, CENTER, chunkBB);
@@ -125,7 +124,7 @@ public class SealPiece extends StructurePiece
         for (int[] spot : new int[][] {{CENTER - 2, CENTER - 2}, {CENTER + 2, CENTER + 2}, {CENTER - 2, CENTER + 2}, {CENTER + 2, CENTER - 2}})
         {
             int count = 1 + (int) (this.noise(spot[0], 1, spot[1]) * 4.0F);
-            this.placeBlock(level, Blocks.DYED_CANDLE.pick(DyeColor.WHITE).defaultBlockState().setValue(CandleBlock.CANDLES, Math.min(4, count)).setValue(CandleBlock.LIT, count > 1), spot[0], 1, spot[1], chunkBB);
+            this.placeBlock(level, Blocks.WHITE_CANDLE.defaultBlockState().setValue(CandleBlock.CANDLES, Math.min(4, count)).setValue(CandleBlock.LIT, count > 1), spot[0], 1, spot[1], chunkBB);
         }
 
         //something was buried under the seal

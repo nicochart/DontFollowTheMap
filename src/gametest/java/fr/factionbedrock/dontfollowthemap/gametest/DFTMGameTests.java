@@ -26,6 +26,7 @@ import fr.factionbedrock.dontfollowthemap.haunting.TorchSwaps;
 import fr.factionbedrock.dontfollowthemap.haunting.TunnelWatcher;
 import fr.factionbedrock.dontfollowthemap.haunting.WorldPeace;
 import fr.factionbedrock.dontfollowthemap.item.SealMaps;
+import fr.factionbedrock.dontfollowthemap.mixin.TntBlockMixin;
 import fr.factionbedrock.dontfollowthemap.registry.DFTMBlocks;
 import fr.factionbedrock.dontfollowthemap.registry.DFTMEntities;
 import fr.factionbedrock.dontfollowthemap.registry.DFTMItems;
@@ -56,6 +57,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -68,14 +70,13 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.chicken.Chicken;
 import net.minecraft.world.entity.animal.chicken.ChickenVariants;
 import net.minecraft.world.entity.animal.cow.Cow;
-import net.minecraft.world.entity.animal.cow.CowSoundVariants;
 import net.minecraft.world.entity.animal.cow.CowVariants;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.animal.pig.Pig;
@@ -97,7 +98,6 @@ import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.TntBlock;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.piston.PistonBaseBlock;
@@ -105,7 +105,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.WallSignBlock;
 import net.minecraft.world.level.block.WallTorchBlock;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
-import net.minecraft.world.level.block.entity.SignTextSlot;
+import net.minecraft.world.level.block.entity.TestInstanceBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
@@ -116,6 +116,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -124,6 +125,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 /** Server game tests: ./gradlew runGameTest */
 public class DFTMGameTests
@@ -137,6 +139,16 @@ public class DFTMGameTests
     private static final String SURVIVAL_PLAYERS = "dontfollowthemap:survival_players", HEROBRINE_FIGHT = "dontfollowthemap:herobrine_fight",
             HEROBRINE_SHIELD = "dontfollowthemap:herobrine_shield", HEROBRINE_WALLS = "dontfollowthemap:herobrine_walls",
             SURVIVAL_STILL = "dontfollowthemap:survival_no_random_ticks", SURVIVAL_NO_TNT = "dontfollowthemap:survival_no_tnt";
+    /**
+     * The padding of each of these tests (Padding; 1 without it, as with 26.3's @GameTest), by test instance:
+     * Fabric names a test after its class and its method (dontfollowthemap-gametest:dftmgame_tests_ and the method in snake case).
+     */
+    private static final Map<Identifier, Integer> PADDINGS = Arrays.stream(DFTMGameTests.class.getDeclaredMethods()).filter(method -> method.isAnnotationPresent(GameTest.class)).collect(Collectors.toMap(
+            method -> Identifier.fromNamespaceAndPath("dontfollowthemap-gametest", (DFTMGameTests.class.getSimpleName() + "_" + method.getName()).replaceAll("([a-z])([A-Z])", "$1_$2").toLowerCase(Locale.ROOT)),
+            method -> method.isAnnotationPresent(Padding.class) ? method.getAnnotation(Padding.class).value() : 1));
+
+    /** The padding of a test (gametest/mixin): none for the tests that are not these ones (vanilla's always_pass), as in 26.3. */
+    public static int padding(TestInstanceBlockEntity test) {return test.test().map(key -> PADDINGS.getOrDefault(key.identifier(), 0)).orElse(0);}
 
     //progression and saving
     @GameTest
@@ -167,7 +179,7 @@ public class DFTMGameTests
     }
 
     //apparitions
-    @GameTest(maxTicks = 80, skyAccess = true, padding = 14)
+    @GameTest(maxTicks = 80, skyAccess = true) @Padding(14)
     public void apparitionWatchesFromAfarAndVanishesWhenApproached(GameTestHelper helper)
     {
         floor(helper, -2, 9, Blocks.STONE);
@@ -186,7 +198,7 @@ public class DFTMGameTests
         });
     }
 
-    @GameTest(maxTicks = 80, skyAccess = true, padding = 14)
+    @GameTest(maxTicks = 80, skyAccess = true) @Padding(14)
     public void apparitionVanishesWhenAnybodyComesClose(GameTestHelper helper)
     {
         floor(helper, -2, 9, Blocks.STONE);
@@ -207,7 +219,7 @@ public class DFTMGameTests
         });
     }
 
-    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 400, skyAccess = true, padding = 16)
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 400, skyAccess = true) @Padding(16)
     public void stalkerCreepsUpStrikesAndTakesThreeBlows(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -240,7 +252,7 @@ public class DFTMGameTests
         helper.assertTrue(stalker.isAlive() && stalker.getHits() == hits, "Blow " + hits + " must send it away for a moment, not for good");
     }
 
-    @GameTest(maxTicks = 140, skyAccess = true, padding = 14)
+    @GameTest(maxTicks = 140, skyAccess = true) @Padding(14)
     public void apparitionVanishesWhenAnybodyStaresAtIt(GameTestHelper helper)
     {
         floor(helper, -2, 9, Blocks.STONE);
@@ -274,7 +286,7 @@ public class DFTMGameTests
     public void bedScareShowsHimNextToTheBed(GameTestHelper helper)
     {
         floor(helper, 0, 7, Blocks.STONE);
-        BlockState bed = Blocks.BED.pick(DyeColor.RED).defaultBlockState().setValue(BedBlock.FACING, Direction.SOUTH);
+        BlockState bed = Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.SOUTH);
         helper.setBlock(new BlockPos(3, 1, 3), bed.setValue(BedBlock.PART, BedPart.FOOT));
         helper.setBlock(new BlockPos(3, 1, 4), bed.setValue(BedBlock.PART, BedPart.HEAD));
         ServerPlayer player = player(helper, 3, 1, 4, 0.0F);
@@ -374,7 +386,7 @@ public class DFTMGameTests
     }
 
     //home
-    @GameTest(maxTicks = 20, skyAccess = true, padding = 12)
+    @GameTest(maxTicks = 20, skyAccess = true) @Padding(12)
     public void signIsLeftNearHome(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -389,7 +401,7 @@ public class DFTMGameTests
         helper.succeed();
     }
 
-    @GameTest(maxTicks = 20, skyAccess = true, padding = 28)
+    @GameTest(maxTicks = 20, skyAccess = true) @Padding(28)
     public void buildAppearsNearHome(GameTestHelper helper)
     {
         floor(helper, -22, 29, Blocks.GRASS_BLOCK);
@@ -401,7 +413,7 @@ public class DFTMGameTests
         helper.succeed();
     }
 
-    @GameTest(maxTicks = 20, skyAccess = true, padding = 14)
+    @GameTest(maxTicks = 20, skyAccess = true) @Padding(14)
     public void graveIsDugInNaturalGround(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -429,7 +441,7 @@ public class DFTMGameTests
         Map<ResourceKey<Biome>, SignWoods.Wood> woods = Map.ofEntries(Map.entry(Biomes.TAIGA, SignWoods.SPRUCE), Map.entry(Biomes.SNOWY_PLAINS, SignWoods.SPRUCE),
                 Map.entry(Biomes.CHERRY_GROVE, SignWoods.CHERRY), Map.entry(Biomes.SAVANNA, SignWoods.ACACIA), Map.entry(Biomes.JUNGLE, SignWoods.JUNGLE),
                 Map.entry(Biomes.DARK_FOREST, SignWoods.DARK_OAK), Map.entry(Biomes.PALE_GARDEN, SignWoods.PALE_OAK), Map.entry(Biomes.MANGROVE_SWAMP, SignWoods.MANGROVE),
-                Map.entry(Biomes.DAPPLED_FOREST, SignWoods.POPLAR), Map.entry(Biomes.BIRCH_FOREST, SignWoods.BIRCH), Map.entry(Biomes.DESERT, SignWoods.OAK));
+                Map.entry(Biomes.BIRCH_FOREST, SignWoods.BIRCH), Map.entry(Biomes.DESERT, SignWoods.OAK));
         woods.forEach((biome, wood) -> helper.assertTrue(SignWoods.localWood(biomes.getOrThrow(biome), random) == wood, "The signs of " + biome.identifier() + " must be made of the wood that grows there"));
         //once in a while, a wood from elsewhere
         Set<Block> signs = new HashSet<>();
@@ -439,23 +451,20 @@ public class DFTMGameTests
     }
 
     //possessed animals
-    @GameTest(maxTicks = 800, skyAccess = true, padding = 16)
+    @GameTest(maxTicks = 800, skyAccess = true) @Padding(16)
     public void possessedSheepStaresBitesAndLetsGo(GameTestHelper helper)
     {
         possessionStaresStrikesAndLetsGo(helper, PossessableAnimals.SHEEP, sheep -> sheep.setColor(DyeColor.RED), sheep -> sheep.getColor() == DyeColor.RED);
     }
 
-    @GameTest(maxTicks = 800, skyAccess = true, padding = 16)
+    @GameTest(maxTicks = 800, skyAccess = true) @Padding(16)
     public void possessedCowKeepsItsVariantAndLetsGo(GameTestHelper helper)
     {
-        possessionStaresStrikesAndLetsGo(helper, PossessableAnimals.COW, cow ->
-        {
-            setVariant(helper, cow, DataComponents.COW_VARIANT, CowVariants.WARM);
-            setVariant(helper, cow, DataComponents.COW_SOUND_VARIANT, CowSoundVariants.MOODY);
-        }, cow -> hasVariant(cow, DataComponents.COW_VARIANT, CowVariants.WARM) && hasVariant(cow, DataComponents.COW_SOUND_VARIANT, CowSoundVariants.MOODY));
+        possessionStaresStrikesAndLetsGo(helper, PossessableAnimals.COW, cow -> setVariant(helper, cow, DataComponents.COW_VARIANT, CowVariants.WARM),
+                cow -> hasVariant(cow, DataComponents.COW_VARIANT, CowVariants.WARM));
     }
 
-    @GameTest(maxTicks = 800, skyAccess = true, padding = 16)
+    @GameTest(maxTicks = 800, skyAccess = true) @Padding(16)
     public void possessedPigKeepsItsSaddleAndLetsGo(GameTestHelper helper)
     {
         possessionStaresStrikesAndLetsGo(helper, PossessableAnimals.PIG, pig ->
@@ -465,14 +474,15 @@ public class DFTMGameTests
         }, pig -> hasVariant(pig, DataComponents.PIG_VARIANT, PigVariants.COLD) && pig.isSaddled());
     }
 
-    @GameTest(maxTicks = 800, skyAccess = true, padding = 16)
+    @GameTest(maxTicks = 800, skyAccess = true) @Padding(16)
     public void possessedChickenKeepsItsVariantAndLetsGo(GameTestHelper helper)
     {
-        possessionStaresStrikesAndLetsGo(helper, PossessableAnimals.CHICKEN, chicken -> setVariant(helper, chicken, DataComponents.CHICKEN_VARIANT, ChickenVariants.WARM),
-                chicken -> hasVariant(chicken, DataComponents.CHICKEN_VARIANT, ChickenVariants.WARM));
+        //1.21.11: the chicken's variant component may hold a mere key (EitherHolder), unlike the cow's and the pig's: set and read on the chicken itself
+        possessionStaresStrikesAndLetsGo(helper, PossessableAnimals.CHICKEN, chicken -> chicken.setVariant(helper.getLevel().registryAccess().getOrThrow(ChickenVariants.WARM)),
+                chicken -> chicken.getVariant().is(ChickenVariants.WARM));
     }
 
-    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 300, skyAccess = true, padding = 10)
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 300, skyAccess = true) @Padding(10)
     public void possessedAnimalBitesHardButArmorHelps(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -481,8 +491,8 @@ public class DFTMGameTests
         //one player with no armor, one in full iron (mock players never tick: their armor would never count, their armor value is given right away)
         ServerPlayer bare = survivalPlayer(helper, 1, 1, 0, 0.0F), armored = survivalPlayer(helper, 6, 1, 0, 0.0F);
         armored.getAttribute(Attributes.ARMOR).setBaseValue(15.0D);
-        List<Animal> possessed = List.of(PossessableAnimals.SHEEP.possess(helper.spawn(EntityTypes.SHEEP, new BlockPos(1, 1, 5)), bare),
-                PossessableAnimals.SHEEP.possess(helper.spawn(EntityTypes.SHEEP, new BlockPos(6, 1, 5)), armored));
+        List<Animal> possessed = List.of(PossessableAnimals.SHEEP.possess(helper.spawn(EntityType.SHEEP, new BlockPos(1, 1, 5)), bare),
+                PossessableAnimals.SHEEP.possess(helper.spawn(EntityType.SHEEP, new BlockPos(6, 1, 5)), armored));
         //close enough for them to charge
         teleport(helper, bare, 1, 1, 3, 0.0F);
         teleport(helper, armored, 6, 1, 3, 0.0F);
@@ -516,13 +526,13 @@ public class DFTMGameTests
     public void onlyFreeAdultsOfTheAllowedKindsCanBePossessed(GameTestHelper helper)
     {
         floor(helper, 0, 7, Blocks.STONE);
-        Cow cow = helper.spawn(EntityTypes.COW, new BlockPos(1, 1, 1));
-        Cow calf = helper.spawn(EntityTypes.COW, new BlockPos(3, 1, 1));
+        Cow cow = helper.spawn(EntityType.COW, new BlockPos(1, 1, 1));
+        Cow calf = helper.spawn(EntityType.COW, new BlockPos(3, 1, 1));
         calf.setBaby(true);
-        Sheep sheep = helper.spawn(EntityTypes.SHEEP, new BlockPos(5, 1, 1));
-        Pig pigWithoutAi = helper.spawn(EntityTypes.PIG, new BlockPos(1, 1, 4));
+        Sheep sheep = helper.spawn(EntityType.SHEEP, new BlockPos(5, 1, 1));
+        Pig pigWithoutAi = helper.spawn(EntityType.PIG, new BlockPos(1, 1, 4));
         pigWithoutAi.setNoAi(true);
-        Chicken jockey = helper.spawn(EntityTypes.CHICKEN, new BlockPos(4, 1, 4));
+        Chicken jockey = helper.spawn(EntityType.CHICKEN, new BlockPos(4, 1, 4));
         jockey.setChickenJockey(true);
         Animal alreadyPossessed = helper.spawn(DFTMEntities.POSSESSED_COW, new BlockPos(6, 1, 6));
 
@@ -601,7 +611,7 @@ public class DFTMGameTests
         return value != null && value.is(variant);
     }
 
-    @GameTest(maxTicks = 100, skyAccess = true, padding = 32)
+    @GameTest(maxTicks = 100, skyAccess = true) @Padding(32)
     public void possessionBringsAnAnimalWhenNoneIsLeft(GameTestHelper helper)
     {
         //the test area floats high above the ground: a wide floor, for the cow to come from
@@ -667,7 +677,7 @@ public class DFTMGameTests
                 .thenSucceed();
     }
 
-    @GameTest(maxTicks = 20, skyAccess = true, padding = 10)
+    @GameTest(maxTicks = 20, skyAccess = true) @Padding(10)
     public void unseenComesForFreshDropsOnly(GameTestHelper helper)
     {
         floor(helper, -8, 15, Blocks.STONE);
@@ -683,7 +693,7 @@ public class DFTMGameTests
         helper.succeed();
     }
 
-    @GameTest(maxTicks = 60, skyAccess = true, padding = 10)
+    @GameTest(maxTicks = 60, skyAccess = true) @Padding(10)
     public void thiefCommandStealsFromTheNextMinedBlockOnly(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -713,7 +723,7 @@ public class DFTMGameTests
     }
 
     //imitator
-    @GameTest(maxTicks = 20, skyAccess = true, padding = 10)
+    @GameTest(maxTicks = 20, skyAccess = true) @Padding(10)
     public void imitatorAppearsNextToAWorkstationOfALivedInPlace(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -731,7 +741,7 @@ public class DFTMGameTests
         helper.succeed();
     }
 
-    @GameTest(maxTicks = 300, skyAccess = true, padding = 10)
+    @GameTest(maxTicks = 300, skyAccess = true) @Padding(10)
     public void imitatorUsesAWorkstationThenShowsItsFaceWhenHit(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -765,7 +775,7 @@ public class DFTMGameTests
                 .thenSucceed();
     }
 
-    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 400, skyAccess = true, padding = 10)
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 400, skyAccess = true) @Padding(10)
     public void imitatorMakesASwordWhenAPlayerComesCloseAndTakesThreeBlows(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -812,7 +822,7 @@ public class DFTMGameTests
         helper.assertTrue(imitator.isUnmasked() == unmasked && imitator.isAlive(), message);
     }
 
-    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 200, skyAccess = true, padding = 10)
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 200, skyAccess = true) @Padding(10)
     public void imitatorPutsDownACraftingTableWhenThereIsNone(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -831,7 +841,7 @@ public class DFTMGameTests
                 .thenSucceed();
     }
 
-    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 200, skyAccess = true, padding = 10)
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 200, skyAccess = true) @Padding(10)
     public void imitatorHitTooSoonStrikesBackOnce(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -861,7 +871,7 @@ public class DFTMGameTests
         return level.getEntitiesOfClass(HerobrineApparitionEntity.class, entity.getBoundingBox().inflate(1.0D), apparition -> apparition.getMode() == mode);
     }
 
-    @GameTest(maxTicks = 60, skyAccess = true, padding = 20)
+    @GameTest(maxTicks = 60, skyAccess = true) @Padding(20)
     public void imitatorWalksAndSprintsLikeAPlayer(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -890,7 +900,7 @@ public class DFTMGameTests
         });
     }
 
-    @GameTest(maxTicks = 200, skyAccess = true, padding = 16)
+    @GameTest(maxTicks = 200, skyAccess = true) @Padding(16)
     public void imitatorOpensTheDoorOnItsWayAndClosesItBehindItself(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -911,7 +921,7 @@ public class DFTMGameTests
                 .thenSucceed();
     }
 
-    @GameTest(maxTicks = 200, skyAccess = true, padding = 16)
+    @GameTest(maxTicks = 200, skyAccess = true) @Padding(16)
     public void imitatorLeavesTheDoorsItFoundOpen(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -1095,7 +1105,7 @@ public class DFTMGameTests
     }
 
     //seal shrine and boss
-    @GameTest(maxTicks = 200, skyAccess = true, padding = 12)
+    @GameTest(maxTicks = 200, skyAccess = true) @Padding(12)
     public void sealShrineIsBuiltOnDemandThenFallsIntoRuins(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -1123,7 +1133,7 @@ public class DFTMGameTests
         helper.assertTrue(area.stream().anyMatch(pos -> level.getBlockState(pos).is(Blocks.CHEST)), "Something must be buried under the seal");
         helper.assertTrue(area.stream().filter(pos -> level.getBlockState(pos).is(Blocks.SOUL_LANTERN)).count() == 4, "The four pillars must hold a soul lantern");
         boolean warning = area.stream().anyMatch(pos -> level.getBlockEntity(pos) instanceof SignBlockEntity sign && sign.isWaxed()
-                && sign.getText(SignTextSlot.FRONT).getMessages(false).get(1).getContents() instanceof TranslatableContents text && text.getKey().equals("sign.dontfollowthemap.shrine.1"));
+                && sign.getText(true).getMessages(false)[1].getContents() instanceof TranslatableContents text && text.getKey().equals("sign.dontfollowthemap.shrine.1"));
         helper.assertTrue(warning, "The shrine must have its warning sign");
         runCommandAs(helper, player, "dontfollowthemap locate-seal");
 
@@ -1173,7 +1183,7 @@ public class DFTMGameTests
         helper.succeed();
     }
 
-    @GameTest(maxTicks = 200, skyAccess = true, padding = 8)
+    @GameTest(maxTicks = 200, skyAccess = true) @Padding(8)
     public void sealMapFreesHerobrine(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -1198,7 +1208,7 @@ public class DFTMGameTests
         });
     }
 
-    @GameTest(maxTicks = 40, skyAccess = true, padding = 10)
+    @GameTest(maxTicks = 40, skyAccess = true) @Padding(10)
     public void sealWithstandsPistonsExplosionsAndWithers(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -1229,7 +1239,7 @@ public class DFTMGameTests
                 .thenSucceed();
     }
 
-    @GameTest(maxTicks = 300, skyAccess = true, padding = 8)
+    @GameTest(maxTicks = 300, skyAccess = true) @Padding(8)
     public void herobrineFightsThenFadesAway(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -1238,7 +1248,7 @@ public class DFTMGameTests
         HerobrineEntity herobrine = helper.spawn(DFTMEntities.HEROBRINE, new BlockPos(1, 1, 1));
         herobrine.setSealPos(seal);
         //a punching bag: it doesn't fight back and can't die, so Herobrine keeps using his powers on it
-        IronGolem golem = helper.spawn(EntityTypes.IRON_GOLEM, new BlockPos(7, 1, 7));
+        IronGolem golem = helper.spawn(EntityType.IRON_GOLEM, new BlockPos(7, 1, 7));
         golem.setNoAi(true);
         golem.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 60, 4));
         herobrine.setTarget(golem);
@@ -1263,7 +1273,7 @@ public class DFTMGameTests
         });
     }
 
-    @GameTest(environment = HEROBRINE_FIGHT, maxTicks = 500, skyAccess = true, padding = 8)
+    @GameTest(environment = HEROBRINE_FIGHT, maxTicks = 500, skyAccess = true) @Padding(8)
     public void herobrineFightsEveryoneInTheFight(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -1335,7 +1345,7 @@ public class DFTMGameTests
     }
 
     //players out of reach: walled in, up on a pillar, behind a shield
-    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 400, skyAccess = true, padding = 16)
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 400, skyAccess = true) @Padding(16)
     public void stalkerMinesAHoleInAWallAndHitsThroughIt(GameTestHelper helper)
     {
         floor(helper, -6, 13, Blocks.STONE);
@@ -1357,7 +1367,7 @@ public class DFTMGameTests
                 .thenSucceed();
     }
 
-    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 600, skyAccess = true, padding = 16)
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 600, skyAccess = true) @Padding(16)
     public void stalkerBlinksOutOfSightOfAPlayerShutInAndDigsBackIn(GameTestHelper helper)
     {
         floor(helper, -6, 13, Blocks.STONE);
@@ -1394,7 +1404,7 @@ public class DFTMGameTests
                 .thenSucceed();
     }
 
-    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 300, skyAccess = true, padding = 16)
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 300, skyAccess = true) @Padding(16)
     public void stalkerDigsThroughAWallRatherThanGoingTheLongWayRound(GameTestHelper helper)
     {
         floor(helper, -6, 13, Blocks.STONE);
@@ -1436,7 +1446,7 @@ public class DFTMGameTests
                 .thenSucceed();
     }
 
-    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 300, skyAccess = true, padding = 16)
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 300, skyAccess = true) @Padding(16)
     public void stalkerWalksRoundAShortWall(GameTestHelper helper)
     {
         floor(helper, -6, 13, Blocks.STONE);
@@ -1459,7 +1469,7 @@ public class DFTMGameTests
                 .thenSucceed();
     }
 
-    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 300, skyAccess = true, padding = 16)
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 300, skyAccess = true) @Padding(16)
     public void stalkerMinesThePillarFromUnderAPlayer(GameTestHelper helper)
     {
         floor(helper, -6, 13, Blocks.STONE);
@@ -1478,7 +1488,7 @@ public class DFTMGameTests
                 .thenSucceed();
     }
 
-    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 400, skyAccess = true, padding = 16)
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 400, skyAccess = true) @Padding(16)
     public void stalkerFloatsUpToMineAHighPillar(GameTestHelper helper)
     {
         floor(helper, -6, 13, Blocks.STONE);
@@ -1500,7 +1510,7 @@ public class DFTMGameTests
                 .thenSucceed();
     }
 
-    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 400, skyAccess = true, padding = 16)
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 400, skyAccess = true) @Padding(16)
     public void floatingStalkerMinesTheCeilingInItsWay(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -1524,7 +1534,7 @@ public class DFTMGameTests
                 .thenSucceed();
     }
 
-    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 300, skyAccess = true, padding = 12)
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 300, skyAccess = true) @Padding(12)
     public void stalkerGoesStraightThroughACurrentAtAPlayer(GameTestHelper helper)
     {
         //within the barriers of the test area: a bucket of water poured at the player's feet, its current running over the floor
@@ -1549,7 +1559,7 @@ public class DFTMGameTests
                 .thenSucceed();
     }
 
-    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 300, skyAccess = true, padding = 24)
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 300, skyAccess = true) @Padding(24)
     public void stalkerBlinksIntoTheLakeAroundAPlayer(GameTestHelper helper)
     {
         //a lake 2 blocks deep around the player, held in by a rim of stone farther than the stalker blinks (12 blocks)
@@ -1576,7 +1586,7 @@ public class DFTMGameTests
                 .thenSucceed();
     }
 
-    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 300, skyAccess = true, padding = 16)
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 300, skyAccess = true) @Padding(16)
     public void stalkerSwimsStraightAtAPlayerInDeepWater(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -1607,7 +1617,7 @@ public class DFTMGameTests
                 .thenSucceed();
     }
 
-    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 200, skyAccess = true, padding = 16)
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 200, skyAccess = true) @Padding(16)
     public void stalkerInAGapOfAPillarGetsOutAndFloatsUpBesideIt(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -1632,7 +1642,7 @@ public class DFTMGameTests
                 .thenSucceed();
     }
 
-    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 400, skyAccess = true, padding = 16)
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 400, skyAccess = true) @Padding(16)
     public void stalkerMinesOnlyWhatAPlayerBuildingUpStandsOn(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -1673,7 +1683,7 @@ public class DFTMGameTests
                 .thenSucceed();
     }
 
-    @GameTest(environment = SURVIVAL_STILL, maxTicks = 400, skyAccess = true, padding = 16)
+    @GameTest(environment = SURVIVAL_STILL, maxTicks = 400, skyAccess = true) @Padding(16)
     public void floatingStalkerMinesTheSnowLayerItRunsInto(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -1706,7 +1716,7 @@ public class DFTMGameTests
                 .thenSucceed();
     }
 
-    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 600, skyAccess = true, padding = 16)
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 600, skyAccess = true) @Padding(16)
     public void imitatorBuildsUpToMineAHighPillar(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -1732,14 +1742,14 @@ public class DFTMGameTests
                 .thenSucceed();
     }
 
-    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 80, skyAccess = true, padding = 32)
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 80, skyAccess = true) @Padding(32)
     public void possessedAnimalLeftFarBehindRunsToCatchUp(GameTestHelper helper)
     {
         floor(helper, -4, 36, Blocks.GRASS_BLOCK);
         removeBarriers(helper);
         //30 blocks away: walking after them, it would take it some 15 seconds to be back within 16 blocks
         ServerPlayer player = survivalPlayer(helper, 4, 1, 34, 180.0F);
-        Animal sheep = PossessableAnimals.SHEEP.possess(helper.spawn(EntityTypes.SHEEP, new BlockPos(4, 1, 4)), player);
+        Animal sheep = PossessableAnimals.SHEEP.possess(helper.spawn(EntityType.SHEEP, new BlockPos(4, 1, 4)), player);
         helper.succeedWhen(() ->
         {
             helper.assertTrue(sheep.distanceTo(player) < 17.0D, "Left far behind, it must run to catch up with the player, faster than any animal");
@@ -1748,7 +1758,7 @@ public class DFTMGameTests
         });
     }
 
-    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 300, skyAccess = true, padding = 12)
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 300, skyAccess = true) @Padding(12)
     public void possessedAnimalLeapsOntoALowPillar(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -1756,7 +1766,7 @@ public class DFTMGameTests
         removeBarriers(helper);
         pillar(helper, 4, 6, 3);
         ServerPlayer player = survivalPlayer(helper, 4, 4, 6, 180.0F);
-        Animal sheep = PossessableAnimals.SHEEP.possess(helper.spawn(EntityTypes.SHEEP, new BlockPos(4, 1, 2)), player);
+        Animal sheep = PossessableAnimals.SHEEP.possess(helper.spawn(EntityType.SHEEP, new BlockPos(4, 1, 2)), player);
         //provoked: it charges
         sheep.hurtServer(level, level.damageSources().playerAttack(player), 1.0F);
         helper.succeedWhen(() ->
@@ -1767,7 +1777,7 @@ public class DFTMGameTests
         });
     }
 
-    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = Possession.SIEGE_MAX_TICKS + 200, skyAccess = true, padding = 12)
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = Possession.SIEGE_MAX_TICKS + 200, skyAccess = true) @Padding(12)
     public void possessedAnimalBesiegingAHighPillarTurnsIntoAStalker(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -1776,7 +1786,7 @@ public class DFTMGameTests
         pillar(helper, 4, 6, 8);
         ServerPlayer player = survivalPlayer(helper, 4, 9, 6, 180.0F);
         player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 60, 4));
-        Animal sheep = PossessableAnimals.SHEEP.possess(helper.spawn(EntityTypes.SHEEP, new BlockPos(4, 1, 2)), player);
+        Animal sheep = PossessableAnimals.SHEEP.possess(helper.spawn(EntityType.SHEEP, new BlockPos(4, 1, 2)), player);
         sheep.hurtServer(level, level.damageSources().playerAttack(player), 1.0F);
         helper.runAfterDelay(Possession.SIEGE_MIN_TICKS - 40, () -> helper.assertTrue(sheep.isAlive(), "It must wait below the player for 20 seconds at least"));
         helper.succeedWhen(() ->
@@ -1788,7 +1798,7 @@ public class DFTMGameTests
         });
     }
 
-    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = Possession.SIEGE_MAX_TICKS + 200, skyAccess = true, padding = 12)
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = Possession.SIEGE_MAX_TICKS + 200, skyAccess = true) @Padding(12)
     public void possessedAnimalBesiegesAPlayerOnTheEdgeOfTheirPillar(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -1797,7 +1807,7 @@ public class DFTMGameTests
         BlockPos top = pillar(helper, 4, 6, 8);
         ServerPlayer player = survivalPlayer(helper, 4, 9, 6, 180.0F);
         player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 60, 4));
-        Animal sheep = PossessableAnimals.SHEEP.possess(helper.spawn(EntityTypes.SHEEP, new BlockPos(4, 1, 2)), player);
+        Animal sheep = PossessableAnimals.SHEEP.possess(helper.spawn(EntityType.SHEEP, new BlockPos(4, 1, 2)), player);
         sheep.hurtServer(level, level.damageSources().playerAttack(player), 1.0F);
         //looking down at it over the edge, their middle over the ground beside the pillar (where a path from the ground would end), and hopping now and then
         helper.onEachTick(() ->
@@ -1816,7 +1826,7 @@ public class DFTMGameTests
         });
     }
 
-    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 300, skyAccess = true, padding = 12)
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 300, skyAccess = true) @Padding(12)
     public void stalkerBlinksBehindARaisedShield(GameTestHelper helper)
     {
         floor(helper, -4, 11, Blocks.STONE);
@@ -1835,7 +1845,7 @@ public class DFTMGameTests
         });
     }
 
-    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 600, skyAccess = true, padding = 12)
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 600, skyAccess = true) @Padding(12)
     public void imitatorThatKeepsHittingARaisedShieldTurnsIntoAStalker(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -1868,7 +1878,7 @@ public class DFTMGameTests
                 .thenSucceed();
     }
 
-    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 300, skyAccess = true, padding = 12)
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 300, skyAccess = true) @Padding(12)
     public void possessedAnimalThatKeepsBitingARaisedShieldTurnsIntoAStalker(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -1876,7 +1886,7 @@ public class DFTMGameTests
         removeBarriers(helper);
         ServerPlayer player = survivalPlayer(helper, 4, 1, 6, 180.0F);
         raiseShield(player);
-        Animal sheep = PossessableAnimals.SHEEP.possess(helper.spawn(EntityTypes.SHEEP, new BlockPos(4, 1, 2)), player);
+        Animal sheep = PossessableAnimals.SHEEP.possess(helper.spawn(EntityType.SHEEP, new BlockPos(4, 1, 2)), player);
         sheep.hurtServer(level, level.damageSources().playerAttack(player), 1.0F);
         boolean[] bitten = {false};
         helper.onEachTick(() ->
@@ -1895,7 +1905,7 @@ public class DFTMGameTests
         });
     }
 
-    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 200, skyAccess = true, padding = 24)
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 200, skyAccess = true) @Padding(24)
     public void stalkerAppearsInTheWayOfAPlayerRunningAway(GameTestHelper helper)
     {
         floor(helper, -4, 27, Blocks.STONE);
@@ -1921,7 +1931,7 @@ public class DFTMGameTests
         });
     }
 
-    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 100, skyAccess = true, padding = 16)
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 100, skyAccess = true) @Padding(16)
     public void stalkerAheadOfAPlayerRunningAwayPutsACobwebInTheirWay(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -1942,7 +1952,7 @@ public class DFTMGameTests
         });
     }
 
-    @GameTest(environment = HEROBRINE_SHIELD, maxTicks = 400, skyAccess = true, padding = 8)
+    @GameTest(environment = HEROBRINE_SHIELD, maxTicks = 400, skyAccess = true) @Padding(8)
     public void herobrineKnocksARaisedShieldAsideWithAnAxe(GameTestHelper helper)
     {
         floor(helper, -4, 11, Blocks.STONE);
@@ -1966,7 +1976,7 @@ public class DFTMGameTests
         });
     }
 
-    @GameTest(environment = HEROBRINE_WALLS, maxTicks = 400, skyAccess = true, padding = 8)
+    @GameTest(environment = HEROBRINE_WALLS, maxTicks = 400, skyAccess = true) @Padding(8)
     public void herobrineMinesHisWayToAWalledInPlayer(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -1990,7 +2000,7 @@ public class DFTMGameTests
     }
 
     //Herobrine as an enderman with a TNT
-    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 300, skyAccess = true, padding = 12)
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 300, skyAccess = true) @Padding(12)
     public void tntEndermanPutsItsTntDownThenHerobrineLightsIt(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -2011,7 +2021,7 @@ public class DFTMGameTests
                 .thenSucceed();
     }
 
-    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 100, skyAccess = true, padding = 12)
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 100, skyAccess = true) @Padding(12)
     public void tntEndermanHitByThePlayerTurnsIntoAStalker(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -2029,7 +2039,7 @@ public class DFTMGameTests
                 .thenSucceed();
     }
 
-    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 200, skyAccess = true, padding = 12)
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 200, skyAccess = true) @Padding(12)
     public void tntBrokenInTimeShowsHerobrineThenHeIsGone(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -2045,7 +2055,7 @@ public class DFTMGameTests
                 .thenSucceed();
     }
 
-    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 600, skyAccess = true, padding = 12)
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 600, skyAccess = true) @Padding(12)
     public void tntLitByThePlayerIsPutOutAndHerobrineBringsThemOne(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
@@ -2059,7 +2069,7 @@ public class DFTMGameTests
                 //lit by the player, as their flint and steel would
                 .thenExecute(() ->
                 {
-                    helper.assertTrue(TntBlock.prime(level, tnt, player, new ItemStack(Items.FLINT_AND_STEEL)), "The player must be able to light it");
+                    helper.assertTrue(TntBlockMixin.dontfollowthemap$prime(level, tnt, player), "The player must be able to light it");
                     level.setBlock(tnt, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL_IMMEDIATE);
                 })
                 .thenWaitUntil(() -> helper.assertTrue(enderman.isRemoved() && level.getBlockState(tnt).is(Blocks.WATER), "Herobrine must show himself and pour water on it"))
@@ -2076,7 +2086,7 @@ public class DFTMGameTests
                 .thenSucceed();
     }
 
-    @GameTest(environment = SURVIVAL_NO_TNT, maxTicks = 300, skyAccess = true, padding = 12)
+    @GameTest(environment = SURVIVAL_NO_TNT, maxTicks = 300, skyAccess = true) @Padding(12)
     public void tntDisabledByTheGameRuleIsNotLit(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();

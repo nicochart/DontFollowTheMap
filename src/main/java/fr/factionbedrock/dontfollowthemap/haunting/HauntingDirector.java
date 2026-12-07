@@ -277,7 +277,7 @@ public class HauntingDirector
         {
             player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 60));
             player.level().playSound(null, player.getX(), player.getY(), player.getZ(), DFTMSounds.GRAVE_WAKE, SoundSource.HOSTILE, 1.0F, 1.0F);
-            player.sendOverlayMessage(Component.translatable("message.dontfollowthemap.grave").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+            player.displayClientMessage(Component.translatable("message.dontfollowthemap.grave").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC), true);
             DFTMAdvancements.award(player, "rest_in_peace");
         });
         return Vec3.atBottomCenterOf(grave);

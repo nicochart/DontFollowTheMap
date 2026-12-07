@@ -276,7 +276,7 @@ public class SealShrines
         int minZ = SectionPos.blockToSectionCoord(center.getZ() - SealPiece.CENTER), maxZ = SectionPos.blockToSectionCoord(center.getZ() + SealPiece.CENTER);
         long[] chunks = new long[(maxX - minX + 1) * (maxZ - minZ + 1)];
         int index = 0;
-        for (int x = minX; x <= maxX; x++) {for (int z = minZ; z <= maxZ; z++) {chunks[index++] = ChunkPos.pack(x, z);}}
+        for (int x = minX; x <= maxX; x++) {for (int z = minZ; z <= maxZ; z++) {chunks[index++] = ChunkPos.asLong(x, z);}}
         return chunks;
     }
 
@@ -340,7 +340,7 @@ public class SealShrines
         //the median: a tree trunk or a hole on one of the samples doesn't matter
         int floorY = grounds[grounds.length / 2];
         SealPiece piece = new SealPiece(center.getX() - SealPiece.CENTER, floorY, center.getZ() - SealPiece.CENTER, facing);
-        piece.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), BoundingBox.infinite(), ChunkPos.containing(center), center);
+        piece.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), BoundingBox.infinite(), new ChunkPos(center), center);
         return piece.getSealPos();
     }
 

@@ -83,7 +83,7 @@ public class DFTMClientGameTest implements FabricClientGameTest
 
             //Herobrine
             server.runCommand("summon dontfollowthemap:herobrine 0.5 -60 4.5 {NoAI:1b,Rotation:[180f,0f]}");
-            singleplayer.getConnection().waitForChunksRender();
+            singleplayer.getClientWorld().waitForChunksRender();
             context.waitTicks(20);
             context.takeScreenshot("dftm_herobrine_day");
             context.runOnClient(client -> check(HerobrineSounds.isFightMusicOn(), "The fight music must play near Herobrine"));
@@ -103,7 +103,7 @@ public class DFTMClientGameTest implements FabricClientGameTest
             server.runOnServer(minecraftServer ->
             {
                 ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
-                minecraftServer.overworld().getEntitiesOfClass(Animal.class, new AABB(-9.0D, -61.0D, 7.0D, 9.0D, -57.0D, 10.0D), animal -> animal.entityTags().contains("possess"))
+                minecraftServer.overworld().getEntitiesOfClass(Animal.class, new AABB(-9.0D, -61.0D, 7.0D, 9.0D, -57.0D, 10.0D), animal -> animal.getTags().contains("possess"))
                         .forEach(animal -> PossessableAnimals.possess(animal, player));
             });
             server.runCommand("tp @a 0.5 -60 0.5 0 10");
@@ -140,7 +140,7 @@ public class DFTMClientGameTest implements FabricClientGameTest
             {
                 check(HerobrineSounds.isAmbienceOn(), "Close to him, the player must hear his ambience");
                 check(HerobrineSounds.presence() > 0.8F, "Close to him and looking at him, the player must feel him fully (" + HerobrineSounds.presence() + ")");
-                check(client.gameRenderer.getAppliedPostEffects().contains(HauntedScreen.EFFECT), "Seeing him, the screen must turn into an old film");
+                check(HauntedScreen.isDrawn(), "Seeing him, the screen must turn into an old film");
                 check(ScrambledCoordinates.isActive() && !positionLines(client).getFirst().equals(realPosition(client)), "With him around, the debug screen must lie about where the player is");
                 client.debugEntries.toggleDebugOverlay();
             });
@@ -409,7 +409,7 @@ public class DFTMClientGameTest implements FabricClientGameTest
             server.runCommand("dontfollowthemap generate-seal 7 -60 39");
             server.runCommand("gamemode spectator @a");
             server.runCommand("tp @a 7.5 -49 27.5 0 42");
-            singleplayer.getConnection().waitForChunksRender();
+            singleplayer.getClientWorld().waitForChunksRender();
             context.waitTicks(20);
             context.takeScreenshot("dftm_seal_shrine");
             server.runCommand("gamemode creative @a");
@@ -457,7 +457,7 @@ public class DFTMClientGameTest implements FabricClientGameTest
             server.runOnServer(minecraftServer -> check(minecraftServer.overworld().getEntitiesOfClass(ItemEntity.class, new AABB(-16.0D, -64.0D, -80.0D, 16.0D, -50.0D, -40.0D), item -> SealMaps.isSealMap(item.getItem())).isEmpty(), "The map must burn away"));
             server.runCommand("gamemode spectator @a");
             server.runCommand("tp @a 7.5 -49 27.5 0 42");
-            singleplayer.getConnection().waitForChunksRender();
+            singleplayer.getClientWorld().waitForChunksRender();
             context.waitTicks(20);
             context.takeScreenshot("dftm_seal_shrine_ruins");
             server.runCommand("gamemode creative @a");
@@ -505,7 +505,7 @@ public class DFTMClientGameTest implements FabricClientGameTest
     /** The last picture the game drew, as the player saw it (screenshots/name in the game directory). */
     private static void grabFrame(Minecraft client, String name)
     {
-        Screenshot.grab(client.gameDirectory, name, client.gameRenderer.mainRenderTarget(), 1, message -> {});
+        Screenshot.grab(client.gameDirectory, name, client.getMainRenderTarget(), 1, message -> {});
     }
 
     /** The position lines the debug screen (F3) would show right now. */

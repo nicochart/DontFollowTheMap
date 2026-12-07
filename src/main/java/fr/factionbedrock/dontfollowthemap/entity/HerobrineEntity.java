@@ -42,7 +42,6 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -73,7 +72,7 @@ public class HerobrineEntity extends Monster
     private static final double CRIT_RANGE = 4.0D;
     private static final int CRIT_COOLDOWN = 40, AXE_PUT_AWAY_TICKS = 20;
 
-    private final ServerBossEvent bossEvent = Util.make(new ServerBossEvent(Mth.createInsecureUUID(this.random), this.getDisplayName(), BossEvent.BossBarColor.WHITE, BossEvent.BossBarOverlay.NOTCHED_10),
+    private final ServerBossEvent bossEvent = Util.make(new ServerBossEvent(this.getDisplayName(), BossEvent.BossBarColor.WHITE, BossEvent.BossBarOverlay.NOTCHED_10),
             event -> event.setDarkenScreen(true).setCreateWorldFog(true));
 
     @Nullable private BlockPos sealPos;
@@ -239,7 +238,7 @@ public class HerobrineEntity extends Monster
         boolean falling = !this.onGround() && this.getDeltaMovement().y < 0.0D;
         if (falling && target.getBoundingBox().distanceToSqr(this.getEyePosition()) <= Pursuit.HOLE_REACH * Pursuit.HOLE_REACH && this.hasLineOfSight(target))
         {
-            this.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
+            this.swing(InteractionHand.MAIN_HAND);
             target.hurtServer(level, this.damageSources().mobAttack(this), CRIT_DAMAGE);
             level.getChunkSource().sendToTrackingPlayersAndSelf(target, new ClientboundAnimatePacket(target, ClientboundAnimatePacket.CRITICAL_HIT));
             level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.HOSTILE, 1.0F, 1.0F);
@@ -272,7 +271,7 @@ public class HerobrineEntity extends Monster
             if (target == null || !(HerobrineEntity.this.level() instanceof ServerLevel level) || HerobrineEntity.this.pursuit.act(level, target)) {return;}
             if (this.attackCooldown == 0 && HerobrineEntity.this.pursuit.canHitThrough(target))
             {
-                HerobrineEntity.this.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
+                HerobrineEntity.this.swing(InteractionHand.MAIN_HAND);
                 HerobrineEntity.this.doHurtTarget(level, target);
                 this.attackCooldown = 20;
             }

@@ -16,7 +16,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.item.PrimedTnt;
-import net.minecraft.world.entity.monster.Enderman;
+import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -37,7 +37,7 @@ import java.util.UUID;
  * lit by someone else, he puts it out... and brings them one. Nothing else about it is an enderman's: it doesn't attack, wander, teleport away,
  * nor mind water or daylight.
  */
-public class EndermanDisguiseEntity extends Enderman
+public class EndermanDisguiseEntity extends EnderMan
 {
     /** It stares at its player this long before putting the TNT down, then at the TNT this long before Herobrine lights it. */
     public static final int STARE_TICKS = 30, WATCH_TICKS = 60;
@@ -55,7 +55,7 @@ public class EndermanDisguiseEntity extends Enderman
         this.xpReward = 0;
     }
 
-    public static AttributeSupplier.Builder createAttributes() {return Enderman.createAttributes();}
+    public static AttributeSupplier.Builder createAttributes() {return EnderMan.createAttributes();}
 
     /** Standing there (feet), after this player, with its TNT for that spot: an enderman's arrival. */
     public static EndermanDisguiseEntity spawn(ServerLevel level, Vec3 feet, ServerPlayer target, BlockPos tnt)

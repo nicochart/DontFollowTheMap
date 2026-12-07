@@ -15,7 +15,6 @@ import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -230,7 +229,7 @@ public class Pursuit
         this.idleTicks = 0;
         if (this.mob.tickCount % 4 == 0)
         {
-            this.mob.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
+            this.mob.swing(InteractionHand.MAIN_HAND);
             SoundType sound = state.getSoundType();
             level.playSound(null, pos, sound.getHitSound(), SoundSource.HOSTILE, (sound.getVolume() + 1.0F) / 8.0F, sound.getPitch() * 0.5F);
         }
@@ -398,7 +397,7 @@ public class Pursuit
             SoundType sound = stone.getSoundType();
             level.playSound(null, base, sound.getPlaceSound(), SoundSource.BLOCKS, (sound.getVolume() + 1.0F) / 2.0F, sound.getPitch() * 0.8F);
             level.gameEvent(this.mob, GameEvent.BLOCK_PLACE, base);
-            this.mob.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
+            this.mob.swing(InteractionHand.MAIN_HAND);
             this.pillarBase = null;
             this.idleTicks = 0;
         }

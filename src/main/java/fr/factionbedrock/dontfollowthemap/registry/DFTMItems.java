@@ -1,7 +1,7 @@
 package fr.factionbedrock.dontfollowthemap.registry;
 
 import fr.factionbedrock.dontfollowthemap.DontFollowTheMap;
-import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
+import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -29,7 +29,7 @@ public class DFTMItems
     public static final Item POSSESSED_PIG_SPAWN_EGG = register("possessed_pig_spawn_egg", props -> new SpawnEggItem(props.spawnEgg(DFTMEntities.POSSESSED_PIG)));
     public static final Item POSSESSED_CHICKEN_SPAWN_EGG = register("possessed_chicken_spawn_egg", props -> new SpawnEggItem(props.spawnEgg(DFTMEntities.POSSESSED_CHICKEN)));
 
-    public static final CreativeModeTab TAB = Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, DontFollowTheMap.id("main"), FabricCreativeModeTab.builder()
+    public static final CreativeModeTab TAB = Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, DontFollowTheMap.id("main"), FabricItemGroup.builder()
             .title(Component.translatable("itemGroup.dontfollowthemap"))
             .icon(SEAL_FRAGMENT::getDefaultInstance)
             .displayItems((parameters, output) ->

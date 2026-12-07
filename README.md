@@ -1,6 +1,6 @@
 # Don't Follow the Map
 
-A Herobrine horror mod for **Fabric / Minecraft 26.3**. *Le français suit l'anglais.*
+A Herobrine horror mod for **Fabric / Minecraft 1.21.11**. *Le français suit l'anglais.*
 
 Something is haunting your world. At first it only watches, from afar. Then it comes closer: to your torches,
 to your bed, to your house. One day it leaves you a map. You really shouldn't follow it.
@@ -61,7 +61,7 @@ that shouldn't be there (`false` for the game's own).
 
 ## Building and testing
 
-Requires JDK 25.
+Requires JDK 21.
 
 ```
 ./gradlew build               # jar in build/libs
@@ -83,9 +83,9 @@ All rights reserved, see [LICENSE](LICENSE).
 
 # Don't Follow the Map (FR)
 
-Un mod d'horreur sur Herobrine pour **Fabric / Minecraft 26.3**. Quelque chose hante ton monde : d'abord de loin,
+Un mod d'horreur sur Herobrine pour **Fabric / Minecraft 1.21.11**. Quelque chose hante ton monde : d'abord de loin,
 puis de plus en plus près (tes torches, ton lit, ta maison). Un jour, il te laisse une carte. Tu ne devrais vraiment
 pas la suivre : elle mène à un sceau qui le retient, et le briser le libère pour un vrai combat.
 
-La progression, la configuration et les commandes sont décrites ci-dessus. Compilation : `./gradlew build` (JDK 25),
+La progression, la configuration et les commandes sont décrites ci-dessus. Compilation : `./gradlew build` (JDK 21),
 tests en jeu : `./gradlew runGameTest` et `./gradlew runClientGameTest`.

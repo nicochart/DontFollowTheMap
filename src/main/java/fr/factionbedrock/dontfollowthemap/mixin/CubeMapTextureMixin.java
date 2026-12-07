@@ -17,7 +17,8 @@ public class CubeMapTextureMixin
 {
     private static final String PANORAMA = "textures/gui/title/background/panorama";
 
-    @ModifyVariable(method = "loadContents", at = @At("STORE"), name = "location")
+    //ordinal instead of name: the 1.21.11 jar has no local variable names
+    @ModifyVariable(method = "loadContents", at = @At("STORE"), ordinal = 0)
     private Identifier dontfollowthemap$hauntedPanorama(Identifier location)
     {
         if (DFTMConfig.get().customTitleScreenPanorama && location.equals(Identifier.withDefaultNamespace(PANORAMA))) {return DontFollowTheMap.id(PANORAMA);}

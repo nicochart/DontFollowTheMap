@@ -33,10 +33,10 @@ public class DontFollowTheMap implements ModInitializer
         DFTMEntities.registerAttributes();
         HauntingDirector.registerEvents();
         DFTMCommand.register();
-        PayloadTypeRegistry.clientboundPlay().register(FightStartingPayload.TYPE, FightStartingPayload.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(HauntedPayload.TYPE, HauntedPayload.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(HerobrineAppearedPayload.TYPE, HerobrineAppearedPayload.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(HerobrineSeenPayload.TYPE, HerobrineSeenPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(FightStartingPayload.TYPE, FightStartingPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(HauntedPayload.TYPE, HauntedPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(HerobrineAppearedPayload.TYPE, HerobrineAppearedPayload.CODEC);
+        PayloadTypeRegistry.playC2S().register(HerobrineSeenPayload.TYPE, HerobrineSeenPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(HerobrineSeenPayload.TYPE, (payload, context) ->
         {
             if (context.player().level().getEntity(payload.entityId()) instanceof HerobrineApparitionEntity apparition) {apparition.setSeenBy(context.player(), payload.seen());}

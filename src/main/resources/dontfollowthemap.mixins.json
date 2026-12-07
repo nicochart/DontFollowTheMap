@@ -1,12 +1,17 @@
 {
 	"required": true,
 	"package": "fr.factionbedrock.dontfollowthemap.mixin",
-	"compatibilityLevel": "JAVA_25",
+	"compatibilityLevel": "JAVA_21",
+	"mixins": [
+		"TntBlockMixin"
+	],
 	"client": [
 		"AtmosphericFogEnvironmentMixin",
 		"CubeMapTextureMixin",
 		"DebugEntryPositionMixin",
 		"EntityHitboxDebugRendererMixin",
+		"GameRendererFovMixin",
+		"GameRendererPostEffectMixin",
 		"MusicManagerMixin"
 	],
 	"injectors": {

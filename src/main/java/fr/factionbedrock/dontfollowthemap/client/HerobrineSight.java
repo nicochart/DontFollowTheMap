@@ -1,6 +1,7 @@
 package fr.factionbedrock.dontfollowthemap.client;
 
 import fr.factionbedrock.dontfollowthemap.entity.HerobrineApparitionEntity;
+import fr.factionbedrock.dontfollowthemap.mixin.GameRendererFovMixin;
 import fr.factionbedrock.dontfollowthemap.network.HerobrineSeenPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Camera;
@@ -59,12 +60,13 @@ public class HerobrineSight
     public static boolean isInSight(Minecraft minecraft, LocalPlayer player, HerobrineApparitionEntity apparition, double distance, double angleFactor)
     {
         if (distance > SIGHT_RANGE || minecraft.getWindow().getHeight() <= 0) {return false;}
-        Camera camera = minecraft.gameRenderer.mainCamera();
+        Camera camera = minecraft.gameRenderer.getMainCamera();
         Vec3 toHim = apparition.getBoundingBox().getCenter().subtract(camera.position());
         double ahead = toHim.dot(new Vec3(camera.forwardVector())), length = toHim.length();
         if (ahead <= 0.0D) {return false;}
         //the camera's field of view is the screen's height (the spyglass narrows it, sprinting widens it)
-        double halfHeight = Math.tan(Math.toRadians(camera.getFov() / 2.0D)), halfWidth = halfHeight * minecraft.getWindow().getWidth() / minecraft.getWindow().getHeight();
+        float fov = ((GameRendererFovMixin) minecraft.gameRenderer).dontfollowthemap$getFov(camera, minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false), true);
+        double halfHeight = Math.tan(Math.toRadians(fov / 2.0D)), halfWidth = halfHeight * minecraft.getWindow().getWidth() / minecraft.getWindow().getHeight();
         if (Math.abs(toHim.dot(new Vec3(camera.upVector()))) > halfHeight * ahead || Math.abs(toHim.dot(new Vec3(camera.leftVector()))) > halfWidth * ahead) {return false;}
         double angle = Math.toDegrees(Math.acos(Mth.clamp(ahead / length, -1.0D, 1.0D)));
         //anywhere on the screen when he is close, right where the player looks when he is far
