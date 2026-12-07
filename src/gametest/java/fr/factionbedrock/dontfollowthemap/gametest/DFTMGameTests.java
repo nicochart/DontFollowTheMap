@@ -1357,6 +1357,43 @@ public class DFTMGameTests
                 .thenSucceed();
     }
 
+    @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 600, skyAccess = true, padding = 16)
+    public void stalkerBlinksOutOfSightOfAPlayerShutInAndDigsBackIn(GameTestHelper helper)
+    {
+        floor(helper, -6, 13, Blocks.STONE);
+        removeBarriers(helper);
+        List<BlockPos> cell = cell(helper, 4, 4);
+        ServerPlayer player = survivalPlayer(helper, 4, 1, 4, 180.0F);
+        player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 60, 1));
+        HerobrineApparitionEntity stalker = stalker(helper, player, 4.5D, -2.5D);
+        //the farthest the stalker went in one tick (a blink), the health the player had left after its first blow
+        Vec3[] last = {stalker.position()};
+        double[] jump = {0.0D};
+        float[] health = {0.0F};
+        helper.onEachTick(() ->
+        {
+            jump[0] = Math.max(jump[0], stalker.position().distanceTo(last[0]));
+            last[0] = stalker.position();
+        });
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(player.getHealth() < player.getMaxHealth(), "Through the hole, the stalker must hit the player"))
+                .thenExecute(() ->
+                {
+                    //the player shuts the hole: nowhere in their sight for it to blink to
+                    cell.forEach(pos -> helper.getLevel().setBlock(pos, Blocks.COBBLESTONE.defaultBlockState(), Block.UPDATE_ALL));
+                    health[0] = player.getHealth();
+                    jump[0] = 0.0D;
+                })
+                .thenWaitUntil(() -> helper.assertTrue(jump[0] > 1.5D && HauntSpots.isHiddenFrom(player, stalker.getEyePosition()), "Shut in, the player must still have the stalker blink away after its blow, just outside"))
+                .thenWaitUntil(() -> helper.assertTrue(player.getHealth() < health[0], "From there, it must dig its way back in and hit them again"))
+                .thenExecute(() ->
+                {
+                    stalker.discard();
+                    removePlayer(player);
+                })
+                .thenSucceed();
+    }
+
     @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 300, skyAccess = true, padding = 16)
     public void stalkerMinesThePillarFromUnderAPlayer(GameTestHelper helper)
     {

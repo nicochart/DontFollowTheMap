@@ -20,6 +20,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
+import net.minecraft.util.Util;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -50,6 +51,8 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -75,7 +78,7 @@ public class HerobrineApparitionEntity extends PathfinderMob
         /**
          * Behind the player: it creeps up on them while their back is turned, and runs at them once it is on their screen. Each of its blows comes with
          * the darkness, then it is gone, behind them again. Running away from it only brings them face to face with it, sometimes behind a cobweb
-         * it puts in their way. Only the third blow it takes makes it go away: until then, it can kill.
+         * it puts in their way. Shutting themselves in only has it come back from outside, digging its way in. Only the third blow it takes makes it go away: until then, it can kill.
          */
         STALK,
         /** What an imitator hit before it had its sword turns into: it runs at the player who hit it, strikes once, hard, and vanishes. */
@@ -96,6 +99,8 @@ public class HerobrineApparitionEntity extends PathfinderMob
     private static final int STALK_HITS = 3, STALK_DARKNESS_TICKS = 20 * 6;
     /** STALK: it blinks away this long after its blow; it waits this long once back behind its player; it blinks behind them if it can't get closer for this long. */
     private static final int BLINK_AFTER_BLOW_TICKS = 6, WAIT_TICKS = 40, STUCK_TICKS = 20 * 5;
+    /** STALK: its player shut in, it blinks this many blocks around them (as a square), this many blocks above or below them at most (see shutOutSpot). */
+    private static final int SHUT_OUT_MIN = 2, SHUT_OUT_MAX = 8, SHUT_OUT_HEIGHT = 4;
     /**
      * STALK: a player running away from it (RUN_DISTANCE covered in the last second, getting farther from it, now FLEE_DISTANCE away at least) finds it
      * in their way, AHEAD_MIN to AHEAD_MAX blocks ahead of them, once every BLINK_AHEAD_COOLDOWN ticks at most; it stands there for AHEAD_WAIT_TICKS.
@@ -454,7 +459,8 @@ public class HerobrineApparitionEntity extends PathfinderMob
 
     /**
      * STALK: gone in a puff of smoke, back behind its player, where it waits a moment. It swims, so the water of a lake will do; with no room behind
-     * them, anywhere around them. With no room at all, it only waits where it is (no smoke: it doesn't go anywhere).
+     * them, anywhere around them in their sight; shut in, with no room in their sight, just outside (see shutOutSpot). With no room at all,
+     * it only waits where it is (no smoke: it doesn't go anywhere).
      */
     private void blinkBehind(ServerLevel level, ServerPlayer target)
     {
@@ -462,6 +468,7 @@ public class HerobrineApparitionEntity extends PathfinderMob
         this.putWebAway();
         Vec3 spot = HauntSpots.findSightingSpot(target, 7.0D, 12.0D, 110.0D, 180.0D, 0.0D, true);
         if (spot == null) {spot = HauntSpots.findSightingSpot(target, 7.0D, 12.0D, 0.0D, 180.0D, 0.0D, true);}
+        if (spot == null) {spot = this.shutOutSpot(level, target);}
         if (spot != null)
         {
             HauntEffects.puffOfSmoke(level, this.position(), 20, DFTMSounds.BLINK, 0.6F, 1.0F);
@@ -472,6 +479,32 @@ public class HerobrineApparitionEntity extends PathfinderMob
         this.waitTicks = WAIT_TICKS;
         this.closest = Double.MAX_VALUE;
         this.stuckTicks = 0;
+    }
+
+    /**
+     * STALK: where it goes when its player shut themselves in (a hut they closed, a hole they dug): the closest room out of their sight,
+     * SHUT_OUT_MIN to SHUT_OUT_MAX blocks around them, about as high as they are, elsewhere than where it stands. It digs its way back in from there (see Pursuit).
+     */
+    @Nullable private Vec3 shutOutSpot(ServerLevel level, ServerPlayer target)
+    {
+        BlockPos center = target.blockPosition();
+        for (int distance = SHUT_OUT_MIN; distance <= SHUT_OUT_MAX; distance++)
+        {
+            List<BlockPos> ring = new ArrayList<>();
+            for (int dx = -distance; dx <= distance; dx++)
+            {
+                for (int dz = -distance; dz <= distance; dz++) {if (Math.max(Math.abs(dx), Math.abs(dz)) == distance) {ring.add(center.offset(dx, 0, dz));}}
+            }
+            Util.shuffle(ring, this.random);
+            for (BlockPos column : ring)
+            {
+                BlockPos room = HauntSpots.findRoomForHerobrineNear(level, column.getX(), column.getY(), column.getZ(), SHUT_OUT_HEIGHT);
+                if (room == null) {continue;}
+                Vec3 feet = Vec3.atBottomCenterOf(room);
+                if (feet.distanceToSqr(this.position()) >= 4.0D && HauntSpots.isHiddenFrom(target, feet.add(0.0D, this.getEyeHeight(), 0.0D))) {return feet;}
+            }
+        }
+        return null;
     }
 
     /** A shield raised against it: right behind its player in a blink, out of the shield's way (unless there is no room there). */

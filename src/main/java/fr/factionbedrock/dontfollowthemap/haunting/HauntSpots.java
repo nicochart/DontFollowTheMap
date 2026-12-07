@@ -101,6 +101,18 @@ public class HauntSpots
     /** The highest room for Herobrine in that column, between those heights: ground to stand on, or a liquid to be in (the surface of a lake). */
     @Nullable public static BlockPos findRoomForHerobrineDown(ServerLevel level, int x, int z, int fromY, int toY) {return findDown(level, x, z, fromY, toY, true);}
 
+    /** The room for Herobrine closest to that height in that column (the same one, one above, one below, two above...), range blocks above or below at most. */
+    @Nullable public static BlockPos findRoomForHerobrineNear(ServerLevel level, int x, int y, int z, int range)
+    {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int step = 0; step <= 2 * range; step++)
+        {
+            pos.set(x, y + (step + 1) / 2 * (step % 2 == 0 ? -1 : 1), z);
+            if (isRoomForHerobrine(level, pos)) {return pos.immutable();}
+        }
+        return null;
+    }
+
     @Nullable private static BlockPos findDown(ServerLevel level, int x, int z, int fromY, int toY, boolean orInLiquid)
     {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, fromY, z);
