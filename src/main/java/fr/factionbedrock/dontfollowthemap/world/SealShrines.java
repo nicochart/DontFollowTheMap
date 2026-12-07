@@ -112,7 +112,7 @@ public class SealShrines
         this.homes = new HashMap<>(homes);
     }
 
-    public static SealShrines get(MinecraftServer server) {return server.overworld().getAttachedOrCreate(DFTMAttachments.SEAL_SHRINES);}
+    public static SealShrines get(MinecraftServer server) {return server.overworld().getData(DFTMAttachments.SEAL_SHRINES);}
 
     /** The shrine the maps lead to (planned or built), if any. */
     @Nullable public Shrine active()

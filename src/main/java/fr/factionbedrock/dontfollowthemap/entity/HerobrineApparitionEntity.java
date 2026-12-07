@@ -164,7 +164,7 @@ public class HerobrineApparitionEntity extends PathfinderMob
 
     public static HerobrineApparitionEntity spawn(ServerLevel level, Vec3 pos, ServerPlayer target, Mode mode, int lifetime)
     {
-        HerobrineApparitionEntity apparition = new HerobrineApparitionEntity(DFTMEntities.APPARITION, level);
+        HerobrineApparitionEntity apparition = new HerobrineApparitionEntity(DFTMEntities.APPARITION.get(), level);
         apparition.mode = mode;
         apparition.entityData.set(DATA_WATCHING, mode == Mode.WATCH || mode == Mode.LURK || mode == Mode.STALK);
         if (mode == Mode.LURK) {apparition.setPose(Pose.CROUCHING);}
@@ -181,7 +181,7 @@ public class HerobrineApparitionEntity extends PathfinderMob
     {
         Vec3 pos = disguise.position();
         disguise.discard();
-        HauntEffects.puffOfSmoke(level, pos, 25, DFTMSounds.VANISH, 1.0F, 0.8F);
+        HauntEffects.puffOfSmoke(level, pos, 25, DFTMSounds.VANISH.get(), 1.0F, 0.8F);
         HauntEvents.appearSuddenly(level, pos);
         HerobrineApparitionEntity stalker = spawn(level, pos, target, Mode.STALK, STALK_LIFETIME);
         stalker.setFogging(target);
@@ -194,7 +194,7 @@ public class HerobrineApparitionEntity extends PathfinderMob
         Vec3 pos = disguise.position();
         disguise.discard();
         //a small puff only: he must be seen, flint and steel in hand, before he lights it
-        HauntEffects.puffOfSmoke(level, pos, 6, DFTMSounds.VANISH, 1.0F, 0.8F);
+        HauntEffects.puffOfSmoke(level, pos, 6, DFTMSounds.VANISH.get(), 1.0F, 0.8F);
         HauntEvents.appearSuddenly(level, pos);
         HerobrineApparitionEntity herobrine = spawn(level, pos, target, Mode.TNT, TNT_LIFETIME);
         herobrine.prank = new TntPrank(herobrine, ending, tnt, lit);
@@ -402,7 +402,7 @@ public class HerobrineApparitionEntity extends PathfinderMob
             Vec3 feet = Vec3.atBottomCenterOf(ground);
             if (!HauntSpots.canSee(level, target.getEyePosition(), feet.add(0.0D, this.getEyeHeight(), 0.0D))) {continue;}
             this.pursuit.reset(level);
-            HauntEffects.puffOfSmoke(level, this.position(), 20, DFTMSounds.BLINK, 0.6F, 1.0F);
+            HauntEffects.puffOfSmoke(level, this.position(), 20, DFTMSounds.BLINK.get(), 0.6F, 1.0F);
             this.teleportTo(feet.x, feet.y, feet.z);
             this.faceTowards(target);
             this.getNavigation().stop();
@@ -471,7 +471,7 @@ public class HerobrineApparitionEntity extends PathfinderMob
         if (spot == null) {spot = this.shutOutSpot(level, target);}
         if (spot != null)
         {
-            HauntEffects.puffOfSmoke(level, this.position(), 20, DFTMSounds.BLINK, 0.6F, 1.0F);
+            HauntEffects.puffOfSmoke(level, this.position(), 20, DFTMSounds.BLINK.get(), 0.6F, 1.0F);
             this.teleportTo(spot.x, spot.y, spot.z);
             this.faceTowards(target);
         }
@@ -517,7 +517,7 @@ public class HerobrineApparitionEntity extends PathfinderMob
             BlockPos ground = HauntSpots.findRoomForHerobrineDown(level, Mth.floor(spot.x), Mth.floor(spot.z), Mth.floor(spot.y) + 1, Mth.floor(spot.y) - 1);
             if (ground == null) {continue;}
             this.pursuit.reset(level);
-            HauntEffects.puffOfSmoke(level, this.position(), 15, DFTMSounds.BLINK, 0.6F, 1.3F);
+            HauntEffects.puffOfSmoke(level, this.position(), 15, DFTMSounds.BLINK.get(), 0.6F, 1.3F);
             this.teleportTo(spot.x, ground.getY(), spot.z);
             this.faceTowards(target);
             return;
@@ -593,7 +593,7 @@ public class HerobrineApparitionEntity extends PathfinderMob
         if (this.vanished) {return;}
         this.vanished = true;
         this.pursuit.reset(level);
-        if (withSmoke) {HauntEffects.puffOfSmoke(level, this.position(), 25, DFTMSounds.VANISH, 1.0F, 1.0F);}
+        if (withSmoke) {HauntEffects.puffOfSmoke(level, this.position(), 25, DFTMSounds.VANISH.get(), 1.0F, 1.0F);}
         ServerPlayer target = this.getTargetPlayer();
         boolean targetAround = target != null && target.level() == level && this.distanceToSqr(target) < 64.0D * 64.0D;
         if (this.leavesMap && targetAround) {SealEvents.leaveMap(level, this.position(), target);}

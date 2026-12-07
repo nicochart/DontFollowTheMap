@@ -7,7 +7,6 @@ import fr.factionbedrock.dontfollowthemap.entity.possessed.PossessableAnimals;
 import fr.factionbedrock.dontfollowthemap.network.HerobrineAppearedPayload;
 import fr.factionbedrock.dontfollowthemap.registry.DFTMEntities;
 import fr.factionbedrock.dontfollowthemap.registry.DFTMSounds;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -37,6 +36,7 @@ import net.minecraft.world.level.block.state.properties.RotationSegment;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
 import fr.factionbedrock.dontfollowthemap.util.Facing;
 import fr.factionbedrock.dontfollowthemap.util.SignWoods;
 import fr.factionbedrock.dontfollowthemap.util.SignWriter;
@@ -456,7 +456,7 @@ public class HauntEvents
     @Nullable private static Vec3 roomOnCorpse(ServerLevel level, Vec3 corpse)
     {
         BlockPos pos = BlockPos.containing(corpse);
-        AABB body = DFTMEntities.APPARITION.getDimensions().makeBoundingBox(corpse);
+        AABB body = DFTMEntities.APPARITION.get().getDimensions().makeBoundingBox(corpse);
         boolean held = !level.getFluidState(pos).isEmpty() || !level.noCollision(body.move(0.0D, -0.1D, 0.0D));
         if (!held)
         {
@@ -479,7 +479,7 @@ public class HauntEvents
         level.playSound(null, pos.x, pos.y, pos.z, DFTMSounds.HEROBRINE_APPEAR, SoundSource.HOSTILE, 1.0F, 1.0F);
         for (ServerPlayer nearby : level.getPlayers(player -> player.distanceToSqr(pos) < 24.0D * 24.0D))
         {
-            if (ServerPlayNetworking.canSend(nearby, HerobrineAppearedPayload.TYPE)) {ServerPlayNetworking.send(nearby, new HerobrineAppearedPayload());}
+            if (nearby.connection.hasChannel(HerobrineAppearedPayload.TYPE)) {PacketDistributor.sendToPlayer(nearby, new HerobrineAppearedPayload());}
         }
     }
 

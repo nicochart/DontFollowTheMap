@@ -1,0 +1,13 @@
+license="All Rights Reserved"
+
+[[mods]]
+modId="dontfollowthemap_gametest"
+version="1.0.0"
+displayName="Don't Follow the Map - game tests"
+
+[[dependencies.dontfollowthemap_gametest]]
+modId="dontfollowthemap"
+type="required"
+versionRange="[0,)"
+ordering="AFTER"
+side="BOTH"

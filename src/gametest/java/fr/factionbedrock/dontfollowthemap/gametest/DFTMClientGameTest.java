@@ -21,10 +21,6 @@ import fr.factionbedrock.dontfollowthemap.item.SealMaps;
 import fr.factionbedrock.dontfollowthemap.registry.DFTMBlocks;
 import fr.factionbedrock.dontfollowthemap.registry.DFTMEntities;
 import fr.factionbedrock.dontfollowthemap.world.SealShrines;
-import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
-import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
-import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
-import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.debug.DebugEntryPosition;
@@ -60,9 +56,9 @@ import java.util.function.Predicate;
  * Client game test: ./gradlew runClientGameTest
  * Renders everything the mod adds and saves screenshots into build/run/clientGameTest/screenshots.
  */
-public class DFTMClientGameTest implements FabricClientGameTest
+public class DFTMClientGameTest
 {
-    @Override public void runTest(ClientGameTestContext context)
+    public void runTest(ClientGameTestContext context)
     {
         //the title screen's panorama is the mod's own: Herobrine stands in its fourth face
         context.runOnClient(client -> check(panoramaFaceIsTheMods(client, 3), "The title screen must show the mod's panorama"));
@@ -119,7 +115,7 @@ public class DFTMClientGameTest implements FabricClientGameTest
             server.runOnServer(minecraftServer ->
             {
                 ServerLevel level = minecraftServer.overworld();
-                if (level.getEntities(DFTMEntities.POSSESSED_COW, entity -> true).size() != 1 || level.getEntities(DFTMEntities.POSSESSED_PIG, entity -> true).size() != 1)
+                if (level.getEntities(DFTMEntities.POSSESSED_COW.get(), entity -> true).size() != 1 || level.getEntities(DFTMEntities.POSSESSED_PIG.get(), entity -> true).size() != 1)
                 {
                     throw new AssertionError("/dontfollowthemap trigger possession must have possessed the cow, then the pig");
                 }

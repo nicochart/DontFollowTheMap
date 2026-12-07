@@ -35,7 +35,6 @@ import fr.factionbedrock.dontfollowthemap.util.SignWoods;
 import fr.factionbedrock.dontfollowthemap.world.SealPiece;
 import fr.factionbedrock.dontfollowthemap.world.SealShrines;
 import io.netty.channel.embedded.EmbeddedChannel;
-import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
@@ -129,7 +128,7 @@ import java.util.function.Predicate;
 public class DFTMGameTests
 {
     /**
-     * Tests with players in survival run on their own (data/dontfollowthemap/test_environment): the Herobrine of any other test would fight them.
+     * Tests with players in survival run on their own (environments defined in DFTMGameTestMod): the Herobrine of any other test would fight them.
      * The ones where Herobrine fights survival players each run alone: he would draw the players of the other ones into his fight.
      * SURVIVAL_STILL: survival players, and no random ticks (lava sets nothing on fire, its light melts no snow).
      * SURVIVAL_NO_TNT: survival players, and the tnt_explodes game rule off.
@@ -262,10 +261,10 @@ public class DFTMGameTests
         floor(helper, 0, 7, Blocks.STONE);
         ServerPlayer player = player(helper, 1, 1, 1, 0.0F);
         helper.assertTrue(HauntEvents.killApparition(player, helper.absoluteVec(new Vec3(5.5D, 1.0D, 5.5D))), "The kill apparition must find room");
-        helper.assertEntityPresent(DFTMEntities.APPARITION);
+        helper.assertEntityPresent(DFTMEntities.APPARITION.get());
         helper.succeedWhen(() ->
         {
-            helper.assertEntityNotPresent(DFTMEntities.APPARITION);
+            helper.assertEntityNotPresent(DFTMEntities.APPARITION.get());
             removePlayer(player);
         });
     }
@@ -279,10 +278,10 @@ public class DFTMGameTests
         helper.setBlock(new BlockPos(3, 1, 4), bed.setValue(BedBlock.PART, BedPart.HEAD));
         ServerPlayer player = player(helper, 3, 1, 4, 0.0F);
         helper.assertTrue(HauntEvents.bedScare(player, helper.absolutePos(new BlockPos(3, 1, 4))), "Herobrine must find room next to the bed");
-        helper.assertEntityPresent(DFTMEntities.APPARITION, new BlockPos(3, 1, 4), 2.0D);
+        helper.assertEntityPresent(DFTMEntities.APPARITION.get(), new BlockPos(3, 1, 4), 2.0D);
         helper.succeedWhen(() ->
         {
-            helper.assertEntityNotPresent(DFTMEntities.APPARITION);
+            helper.assertEntityNotPresent(DFTMEntities.APPARITION.get());
             removePlayer(player);
         });
     }
@@ -524,7 +523,7 @@ public class DFTMGameTests
         pigWithoutAi.setNoAi(true);
         Chicken jockey = helper.spawn(EntityTypes.CHICKEN, new BlockPos(4, 1, 4));
         jockey.setChickenJockey(true);
-        Animal alreadyPossessed = helper.spawn(DFTMEntities.POSSESSED_COW, new BlockPos(6, 1, 6));
+        Animal alreadyPossessed = helper.spawn(DFTMEntities.POSSESSED_COW.get(), new BlockPos(6, 1, 6));
 
         List<PossessableAnimals.Kind<?>> cowsOnly = List.of(PossessableAnimals.COW);
         helper.assertTrue(PossessableAnimals.canBePossessed(cow, cowsOnly), "An adult cow can be possessed");
@@ -611,7 +610,7 @@ public class DFTMGameTests
         helper.runAfterDelay(40, () ->
         {
             Animal possessed = HauntEvents.possessAnimal(player, List.of(PossessableAnimals.COW));
-            helper.assertTrue(possessed != null && possessed.getType() == DFTMEntities.POSSESSED_COW, "With no cow around, one must come, possessed");
+            helper.assertTrue(possessed != null && possessed.getType() == DFTMEntities.POSSESSED_COW.get(), "With no cow around, one must come, possessed");
             double distance = possessed.distanceTo(player);
             helper.assertTrue(distance >= 16.0D && distance <= 42.0D, "It must come from a little way off (" + (int) distance + " blocks)");
             helper.assertTrue(HauntSpots.isHiddenFrom(player, possessed.getEyePosition()), "It must come from where the player can't see");
@@ -960,7 +959,7 @@ public class DFTMGameTests
         helper.assertTrue(ImitatorEntity.pickImitated(victim, List.of(victim), random) == null, "Alone, the victim must get a stranger");
         helper.assertTrue(ImitatorEntity.pickImitated(victim, List.of(victim, near), random) == near, "It must pass for another player");
         helper.assertTrue(ImitatorEntity.pickImitated(victim, List.of(victim, near, far), random) == far, "It must prefer a player who can't be seen at the same time");
-        ImitatorEntity imitator = new ImitatorEntity(DFTMEntities.IMITATOR, helper.getLevel());
+        ImitatorEntity imitator = new ImitatorEntity(DFTMEntities.IMITATOR.get(), helper.getLevel());
         imitator.disguiseAs(far);
         helper.assertTrue(far.getUUID().equals(imitator.getSkinOwner()) && imitator.getCustomName() != null && imitator.isCustomNameVisible(), "It must wear their skin and their name");
         imitator.disguiseAs(null);
@@ -1178,7 +1177,7 @@ public class DFTMGameTests
     {
         ServerLevel level = helper.getLevel();
         floor(helper, -4, 11, Blocks.STONE);
-        BlockPos seal = place(helper, 4, 1, 4, DFTMBlocks.SEAL);
+        BlockPos seal = place(helper, 4, 1, 4, DFTMBlocks.SEAL.get());
         ServerPlayer player = player(helper, 1, 1, 1, 0.0F);
         //breaking the seal doesn't look at which shrine the map leads to (the seal block does)
         ItemStack map = SealMaps.create(level, new SealShrines.Shrine(-1, seal, Direction.NORTH, SealShrines.Stage.BUILT));
@@ -1203,7 +1202,7 @@ public class DFTMGameTests
     {
         ServerLevel level = helper.getLevel();
         floor(helper, 0, 8, Blocks.STONE);
-        BlockPos seal = place(helper, 4, 1, 4, DFTMBlocks.SEAL);
+        BlockPos seal = place(helper, 4, 1, 4, DFTMBlocks.SEAL.get());
         BlockState state = level.getBlockState(seal);
         helper.assertTrue(state.getDestroySpeed(level, seal) < 0.0F, "The seal must not be breakable by hand");
         helper.assertFalse(WitherBoss.canDestroy(state), "A wither must not break the seal");
@@ -1234,8 +1233,8 @@ public class DFTMGameTests
     {
         ServerLevel level = helper.getLevel();
         floor(helper, -4, 11, Blocks.STONE);
-        BlockPos seal = place(helper, 4, 1, 4, DFTMBlocks.SEAL.defaultBlockState().setValue(SealBlock.STATE, SealBlock.State.OPEN));
-        HerobrineEntity herobrine = helper.spawn(DFTMEntities.HEROBRINE, new BlockPos(1, 1, 1));
+        BlockPos seal = place(helper, 4, 1, 4, DFTMBlocks.SEAL.get().defaultBlockState().setValue(SealBlock.STATE, SealBlock.State.OPEN));
+        HerobrineEntity herobrine = helper.spawn(DFTMEntities.HEROBRINE.get(), new BlockPos(1, 1, 1));
         herobrine.setSealPos(seal);
         //a punching bag: it doesn't fight back and can't die, so Herobrine keeps using his powers on it
         IronGolem golem = helper.spawn(EntityTypes.IRON_GOLEM, new BlockPos(7, 1, 7));
@@ -1268,8 +1267,8 @@ public class DFTMGameTests
     {
         ServerLevel level = helper.getLevel();
         floor(helper, -4, 11, Blocks.STONE);
-        BlockPos seal = place(helper, 4, 1, 4, DFTMBlocks.SEAL.defaultBlockState().setValue(SealBlock.STATE, SealBlock.State.OPEN));
-        HerobrineEntity herobrine = helper.spawn(DFTMEntities.HEROBRINE, new BlockPos(1, 1, 1));
+        BlockPos seal = place(helper, 4, 1, 4, DFTMBlocks.SEAL.get().defaultBlockState().setValue(SealBlock.STATE, SealBlock.State.OPEN));
+        HerobrineEntity herobrine = helper.spawn(DFTMEntities.HEROBRINE.get(), new BlockPos(1, 1, 1));
         herobrine.setSealPos(seal);
         //his last phase: the lights go out right away
         herobrine.setHealth(herobrine.getMaxHealth() * 0.2F);
@@ -1312,7 +1311,7 @@ public class DFTMGameTests
             data.setStage(HauntingData.HUNTED, now);
             data.sealState = HauntingData.FREED;
         }
-        HerobrineEntity herobrine = helper.spawn(DFTMEntities.HEROBRINE, new BlockPos(1, 1, 3));
+        HerobrineEntity herobrine = helper.spawn(DFTMEntities.HEROBRINE.get(), new BlockPos(1, 1, 3));
         SealEvents.onHerobrineDefeated(level, herobrine);
         int defeats = WorldPeace.get(server).defeats();
 
@@ -1946,7 +1945,7 @@ public class DFTMGameTests
     public void herobrineKnocksARaisedShieldAsideWithAnAxe(GameTestHelper helper)
     {
         floor(helper, -4, 11, Blocks.STONE);
-        HerobrineEntity herobrine = helper.spawn(DFTMEntities.HEROBRINE, new BlockPos(4, 1, 1));
+        HerobrineEntity herobrine = helper.spawn(DFTMEntities.HEROBRINE.get(), new BlockPos(4, 1, 1));
         ServerPlayer player = survivalPlayer(helper, 4, 1, 6, 180.0F);
         player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 60, 4));
         raiseShield(player);
@@ -1975,7 +1974,7 @@ public class DFTMGameTests
         List<BlockPos> cell = cell(helper, 4, 6);
         ServerPlayer player = survivalPlayer(helper, 4, 1, 6, 180.0F);
         player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 60, 3));
-        HerobrineEntity herobrine = helper.spawn(DFTMEntities.HEROBRINE, new BlockPos(4, 1, 1));
+        HerobrineEntity herobrine = helper.spawn(DFTMEntities.HEROBRINE.get(), new BlockPos(4, 1, 1));
         herobrine.setTarget(player);
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(cell.stream().anyMatch(pos -> level.getBlockState(pos).isAir()), "Walled in, the player must be mined out"))

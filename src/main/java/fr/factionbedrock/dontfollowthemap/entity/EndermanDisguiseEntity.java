@@ -60,7 +60,7 @@ public class EndermanDisguiseEntity extends Enderman
     /** Standing there (feet), after this player, with its TNT for that spot: an enderman's arrival. */
     public static EndermanDisguiseEntity spawn(ServerLevel level, Vec3 feet, ServerPlayer target, BlockPos tnt)
     {
-        EndermanDisguiseEntity enderman = new EndermanDisguiseEntity(DFTMEntities.DISGUISED_ENDERMAN, level);
+        EndermanDisguiseEntity enderman = new EndermanDisguiseEntity(DFTMEntities.DISGUISED_ENDERMAN.get(), level);
         enderman.targetId = target.getUUID();
         enderman.tnt = tnt.immutable();
         enderman.setCarriedBlock(Blocks.TNT.defaultBlockState());

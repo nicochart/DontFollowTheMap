@@ -12,7 +12,6 @@ import fr.factionbedrock.dontfollowthemap.registry.DFTMSounds;
 import fr.factionbedrock.dontfollowthemap.util.DFTMAdvancements;
 import fr.factionbedrock.dontfollowthemap.util.HauntEffects;
 import fr.factionbedrock.dontfollowthemap.world.SealShrines;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -29,6 +28,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 /** The map, the seal and what happens when it breaks. */
@@ -71,7 +71,7 @@ public class SealEvents
         HauntingData.get(player).sealState = HauntingData.FREED;
         DFTMAdvancements.award(player, "free_him");
 
-        level.playSound(null, sealPos, DFTMSounds.SEAL_BREAK, SoundSource.HOSTILE, 3.0F, 1.0F);
+        level.playSound(null, sealPos, DFTMSounds.SEAL_BREAK.get(), SoundSource.HOSTILE, 3.0F, 1.0F);
         level.sendParticles(ParticleTypes.SCULK_SOUL, sealPos.getX() + 0.5D, sealPos.getY() + 1.0D, sealPos.getZ() + 0.5D, 30, 0.4D, 0.2D, 0.4D, 0.08D);
         player.sendOverlayMessage(Component.translatable("message.dontfollowthemap.seal_broken").withStyle(ChatFormatting.DARK_RED, ChatFormatting.ITALIC));
         startSummoning(level, sealPos);
@@ -86,7 +86,7 @@ public class SealEvents
             return;
         }
         HauntingData.get(player).sealState = HauntingData.FREED;
-        level.playSound(null, sealPos, DFTMSounds.HEROBRINE_CALL, SoundSource.HOSTILE, 2.0F, 1.0F);
+        level.playSound(null, sealPos, DFTMSounds.HEROBRINE_CALL.get(), SoundSource.HOSTILE, 2.0F, 1.0F);
         startSummoning(level, sealPos);
     }
 
@@ -96,7 +96,7 @@ public class SealEvents
         for (ServerPlayer nearby : level.getPlayers(p -> p.distanceToSqr(center) < ARENA_RADIUS * ARENA_RADIUS))
         {
             //the fight music starts now: it has risen by the time he appears
-            if (ServerPlayNetworking.canSend(nearby, FightStartingPayload.TYPE)) {ServerPlayNetworking.send(nearby, new FightStartingPayload(sealPos));}
+            if (nearby.connection.hasChannel(FightStartingPayload.TYPE)) {PacketDistributor.sendToPlayer(nearby, new FightStartingPayload(sealPos));}
             if (!nearby.isSpectator()) {nearby.addEffect(new MobEffectInstance(MobEffects.DARKNESS, SUMMON_DELAY + 40));}
         }
         for (int i = 1; i <= 3; i++)
@@ -112,7 +112,7 @@ public class SealEvents
         if (!seal.is(DFTMBlocks.SEAL) || seal.getValue(SealBlock.STATE) != SealBlock.State.OPEN || findHerobrine(level, sealPos) != null) {return;}
         Vec3 center = Vec3.atBottomCenterOf(sealPos.above());
         HauntEffects.lightning(level, center);
-        HerobrineEntity herobrine = DFTMEntities.HEROBRINE.create(level, EntitySpawnReason.EVENT);
+        HerobrineEntity herobrine = DFTMEntities.HEROBRINE.get().create(level, EntitySpawnReason.EVENT);
         if (herobrine == null) {return;}
         herobrine.snapTo(center.x, center.y, center.z, level.getRandom().nextFloat() * 360.0F, 0.0F);
         herobrine.setSealPos(sealPos);
@@ -148,6 +148,6 @@ public class SealEvents
             DFTMAdvancements.award(player, "quiet_again");
             player.sendSystemMessage(Component.translatable("message.dontfollowthemap.defeated").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
         }
-        herobrine.spawnAtLocation(level, new ItemStack(DFTMItems.SEAL_FRAGMENT));
+        herobrine.spawnAtLocation(level, new ItemStack(DFTMItems.SEAL_FRAGMENT.get()));
     }
 }

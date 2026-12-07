@@ -179,7 +179,7 @@ public class TntPrank
         Vec3 spot = target.position().add(way.lengthSqr() < 1.0E-4D ? Vec3.directionFromRotation(0.0F, target.getYRot()).scale(2.0D) : way.normalize().scale(2.0D));
         BlockPos room = HauntSpots.findRoomForHerobrineDown(level, Mth.floor(spot.x), Mth.floor(spot.z), Mth.floor(target.getY()) + 1, Mth.floor(target.getY()) - 2);
         if (room == null) {return;}
-        HauntEffects.puffOfSmoke(level, this.herobrine.position(), 15, DFTMSounds.BLINK, 0.6F, 1.3F);
+        HauntEffects.puffOfSmoke(level, this.herobrine.position(), 15, DFTMSounds.BLINK.get(), 0.6F, 1.3F);
         this.herobrine.teleportTo(room.getX() + 0.5D, room.getY(), room.getZ() + 0.5D);
         this.herobrine.faceTowards(target);
     }

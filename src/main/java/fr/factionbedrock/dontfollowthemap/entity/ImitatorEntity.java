@@ -161,7 +161,7 @@ public class ImitatorEntity extends PathfinderMob
     /** Starts pretending next to the given workstations, for this victim. */
     public static ImitatorEntity spawn(ServerLevel level, BlockPos pos, ServerPlayer victim, List<BlockPos> workstations)
     {
-        ImitatorEntity imitator = new ImitatorEntity(DFTMEntities.IMITATOR, level);
+        ImitatorEntity imitator = new ImitatorEntity(DFTMEntities.IMITATOR.get(), level);
         RandomSource random = victim.getRandom();
         float yaw = random.nextFloat() * 360.0F;
         imitator.snapTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, yaw, 0.0F);

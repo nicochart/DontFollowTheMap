@@ -19,7 +19,6 @@ import fr.factionbedrock.dontfollowthemap.haunting.HauntingDirector;
 import fr.factionbedrock.dontfollowthemap.haunting.SealEvents;
 import fr.factionbedrock.dontfollowthemap.haunting.WorldPeace;
 import fr.factionbedrock.dontfollowthemap.world.SealShrines;
-import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
@@ -41,6 +40,8 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -64,7 +65,7 @@ public class DFTMCommand
 
     public static void register()
     {
-        CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) -> register(dispatcher, buildContext));
+        NeoForge.EVENT_BUS.addListener(RegisterCommandsEvent.class, event -> register(event.getDispatcher(), event.getBuildContext()));
     }
 
     private static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext buildContext)
@@ -202,7 +203,7 @@ public class DFTMCommand
         HauntingData fresh = new HauntingData();
         //a fresh start, not the peace of the last defeat
         fresh.worldDefeats = WorldPeace.get(context.getSource().getServer()).defeats();
-        player.setAttached(fr.factionbedrock.dontfollowthemap.registry.DFTMAttachments.HAUNTING, fresh);
+        player.setData(fr.factionbedrock.dontfollowthemap.registry.DFTMAttachments.HAUNTING, fresh);
         context.getSource().sendSuccess(() -> Component.translatable("commands.dontfollowthemap.reset", player.getDisplayName()), true);
         return 1;
     }

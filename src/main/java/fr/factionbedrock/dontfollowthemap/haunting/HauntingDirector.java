@@ -13,13 +13,6 @@ import fr.factionbedrock.dontfollowthemap.registry.DFTMSounds;
 import fr.factionbedrock.dontfollowthemap.util.DFTMAdvancements;
 import fr.factionbedrock.dontfollowthemap.util.Players;
 import fr.factionbedrock.dontfollowthemap.world.SealShrines;
-import net.fabricmc.fabric.api.entity.event.v1.EntitySleepEvents;
-import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -37,6 +30,16 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.player.CanPlayerSleepEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerWakeUpEvent;
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -61,24 +64,26 @@ public class HauntingDirector
 
     public static void registerEvents()
     {
-        ServerTickEvents.END_SERVER_TICK.register(HauntingDirector::onServerTick);
-        ServerLifecycleEvents.SERVER_STOPPED.register(server ->
+        NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> onServerTick(event.getServer()));
+        NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event ->
         {
             DelayedTasks.clear();
             FORCED_THEFTS.clear();
             TunnelWatcher.clear();
             HauntedSync.clear();
         });
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
+        NeoForge.EVENT_BUS.addListener(PlayerEvent.PlayerLoggedOutEvent.class, event ->
         {
-            HauntedSync.forget(handler.getPlayer());
-            TunnelWatcher.forget(handler.getPlayer());
+            if (!(event.getEntity() instanceof ServerPlayer player)) {return;}
+            HauntedSync.forget(player);
+            TunnelWatcher.forget(player);
         });
-        ServerLivingEntityEvents.AFTER_DEATH.register(HauntingDirector::onDeath);
-        EntitySleepEvents.START_SLEEPING.register(HauntingDirector::onStartSleeping);
-        EntitySleepEvents.MODIFY_WAKE_UP_POSITION.register((entity, sleepingPos, bedState, wakeUpPos) -> entity instanceof ServerPlayer player ? onWakeUp(player, sleepingPos, wakeUpPos) : wakeUpPos);
-        PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {if (player instanceof ServerPlayer serverPlayer) {onBlockBroken(serverPlayer, pos);}});
-        ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {if (entity instanceof ItemEntity item) {SealMaps.onItemLoaded(item);}});
+        //last, and only if nothing cancelled them: they are about to happen then (a death is also played out on clients)
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, LivingDeathEvent.class, event -> {if (!event.getEntity().level().isClientSide()) {onDeath(event.getEntity(), event.getSource());}});
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, CanPlayerSleepEvent.class, event -> {if (event.getProblem() == null) {onStartSleeping(event.getEntity(), event.getPos());}});
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, BreakBlockEvent.class, event -> {if (event.getPlayer() instanceof ServerPlayer serverPlayer) {onBlockBroken(serverPlayer, event.getPos());}});
+        NeoForge.EVENT_BUS.addListener(PlayerWakeUpEvent.class, event -> {if (event.getEntity() instanceof ServerPlayer player) {player.getSleepingPos().ifPresent(bedPos -> onWakeUp(player, bedPos));}});
+        NeoForge.EVENT_BUS.addListener(EntityJoinLevelEvent.class, event -> {if (event.getEntity() instanceof ItemEntity item) {SealMaps.onItemLoaded(item);}});
     }
 
     /** The overworld game time: always ticking, saved with the world, the same for every dimension. */
@@ -96,7 +101,7 @@ public class HauntingDirector
         if (server.getTickCount() % UPDATE_INTERVAL != 0) {return;}
         for (ServerLevel level : server.getAllLevels())
         {
-            if (level.hasAttached(DFTMAttachments.TORCH_SWAPS))
+            if (level.hasData(DFTMAttachments.TORCH_SWAPS))
             {
                 TorchSwaps swaps = TorchSwaps.get(level);
                 if (!swaps.isEmpty()) {swaps.tick(level, level.getGameTime());}
@@ -258,21 +263,24 @@ public class HauntingDirector
         });
     }
 
-    private static Vec3 onWakeUp(ServerPlayer player, BlockPos bedPos, Vec3 wakeUpPos)
+    /** No event changes where a player wakes up: one woken up in a grave is moved into it once the game stood them up by their bed (DelayedTasks, same tick). */
+    private static void onWakeUp(ServerPlayer player, BlockPos bedPos)
     {
         //only after a full night: not when leaving the bed, nor when woken up by a monster (or by Herobrine himself)
-        if (!player.isSleepingLongEnough() || !player.level().isBrightOutside() || !canBeHaunted(player)) {return wakeUpPos;}
+        if (!player.isSleepingLongEnough() || !player.level().isBrightOutside() || !canBeHaunted(player)) {return;}
         HauntingData data = HauntingData.get(player);
         long now = now(player.level().getServer());
         if (data.stage(now) >= HauntingData.HAUNTED && isMapDue(player, data, now))
         {
             DelayedTasks.schedule(player, 20, () -> {if (player.isAlive()) {SealEvents.slipMapIntoPocket(player);}});
-            return wakeUpPos;
+            return;
         }
-        if (!rolls(player, Reaction.GRAVE, now, false)) {return wakeUpPos;}
+        if (!rolls(player, Reaction.GRAVE, now, false)) {return;}
         BlockPos grave = GraveDigger.dig(player.level(), bedPos, player);
-        if (grave == null) {return wakeUpPos;}
+        if (grave == null) {return;}
         data.startCooldown(Reaction.GRAVE, now);
+        Vec3 wakeUpPos = Vec3.atBottomCenterOf(grave);
+        DelayedTasks.schedule(player, 1, () -> player.teleportTo(wakeUpPos.x, wakeUpPos.y, wakeUpPos.z));
         DelayedTasks.schedule(player, 2, () ->
         {
             player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 60));
@@ -280,7 +288,6 @@ public class HauntingDirector
             player.sendOverlayMessage(Component.translatable("message.dontfollowthemap.grave").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
             DFTMAdvancements.award(player, "rest_in_peace");
         });
-        return Vec3.atBottomCenterOf(grave);
     }
 
     /** The drops of the next block this player breaks will be stolen, whatever the config, their stage, the chance or the cooldown (used by the command). */

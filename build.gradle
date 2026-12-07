@@ -1,6 +1,7 @@
 plugins {
-	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+	id 'java-library'
 	id 'maven-publish'
+	id 'net.neoforged.moddev' version '2.0.148'
 }
 
 version = project.mod_version
@@ -10,56 +11,89 @@ base {
 	archivesName = project.archives_base_name
 }
 
-// In-game tests (src/gametest):
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+// In-game tests (src/gametest, a mod of their own, loaded by these two runs only):
 // ./gradlew runGameTest        -> server game tests (headless, every haunting event and the boss)
 // ./gradlew runClientGameTest  -> client game test (renders the entities and saves screenshots in build/run/clientGameTest/screenshots)
-fabricApi {
-	configureTests {
-		createSourceSet = true
-		modId = "dontfollowthemap-gametest"
-		enableGameTests = true
-		enableClientGameTests = true
+sourceSets {
+	gametest {
+		compileClasspath += sourceSets.main.output
+		runtimeClasspath += sourceSets.main.output
 	}
 }
 
-dependencies {
-	// To change the versions see the gradle.properties file
-	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+neoForge {
+	version = project.neo_version
 
-	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
-}
+	mods {
+		"${mod_id}" {
+			sourceSet(sourceSets.main)
+		}
+		"${mod_id}_gametest" {
+			sourceSet(sourceSets.gametest)
+		}
+	}
 
-processResources {
-	inputs.property "version", project.version
-	inputs.property "mod_id", mod_id
-	inputs.property "mod_name", mod_name
-	inputs.property "mod_description", mod_description
-	inputs.property "mod_authors", mod_authors
-	inputs.property "mod_license", mod_license
+	runs {
+		client {
+			client()
+			loadedMods = [neoForge.mods.getByName(mod_id)]
+		}
 
-	filesMatching("fabric.mod.json") {
-		expand([
-				"version": project.version,
-				"mod_id": mod_id,
-				"mod_name": mod_name,
-				"mod_description": mod_description,
-				"mod_authors": mod_authors,
-				"mod_license": mod_license
-		])
+		server {
+			server()
+			programArgument '--nogui'
+			loadedMods = [neoForge.mods.getByName(mod_id)]
+		}
+
+		gameTest {
+			type = "gameTestServer"
+			sourceSet = sourceSets.gametest
+			gameDirectory = file('build/run/gameTest')
+		}
+
+		clientGameTest {
+			client()
+			sourceSet = sourceSets.gametest
+			gameDirectory = file('build/run/clientGameTest')
+			systemProperty 'dontfollowthemap.clientGameTest', 'true'
+		}
+
+		configureEach {
+			systemProperty 'forge.logging.markers', 'REGISTRIES'
+			logLevel = org.slf4j.event.Level.DEBUG
+		}
 	}
 }
+
+neoForge.addModdingDependenciesTo(sourceSets.gametest)
+
+var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
+	var replaceProperties = [
+			minecraft_version_range: minecraft_version_range,
+			neo_version            : neo_version,
+			mod_id                 : mod_id,
+			mod_name               : mod_name,
+			mod_description        : mod_description,
+			mod_authors            : mod_authors,
+			mod_license            : mod_license,
+			mod_version            : mod_version
+	]
+	inputs.properties replaceProperties
+	expand replaceProperties
+	from "src/main/templates"
+	into "build/generated/sources/modMetadata"
+}
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata
 
 tasks.withType(JavaCompile).configureEach {
-	it.options.release = 25
 	it.options.encoding = "UTF-8"
 }
 
 java {
 	withSourcesJar()
-
-	sourceCompatibility = JavaVersion.VERSION_25
-	targetCompatibility = JavaVersion.VERSION_25
 }
 
 jar {

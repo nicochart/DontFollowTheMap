@@ -60,7 +60,7 @@ public class SealBlock extends Block
                 case SEALED ->
                 {
                     serverPlayer.sendOverlayMessage(Component.translatable("block.dontfollowthemap.seal.sealed"));
-                    serverLevel.playSound(null, pos, DFTMSounds.SEAL_REFUSE, SoundSource.BLOCKS, 1.0F, 1.0F);
+                    serverLevel.playSound(null, pos, DFTMSounds.SEAL_REFUSE.get(), SoundSource.BLOCKS, 1.0F, 1.0F);
                 }
                 case OPEN -> SealEvents.callBack(serverLevel, pos, serverPlayer);
                 case SHATTERED -> serverPlayer.sendOverlayMessage(Component.translatable("block.dontfollowthemap.seal.shattered"));

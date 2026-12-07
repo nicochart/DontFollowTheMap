@@ -25,27 +25,27 @@ import java.util.function.Predicate;
 /** The animals Herobrine can take over, and how each one becomes its possessed self (and back) without anything showing. */
 public class PossessableAnimals
 {
-    public static final Kind<Sheep> SHEEP = new Kind<>(Sheep.class, EntityTypes.SHEEP, DFTMEntities.POSSESSED_SHEEP, config -> config.possessedSheep,
-            DFTMSounds.POSSESSED_SHEEP_AMBIENT, DFTMSounds.POSSESSED_SHEEP_ATTACK, (from, to) ->
+    public static final Kind<Sheep> SHEEP = new Kind<>(Sheep.class, EntityTypes.SHEEP, DFTMEntities.POSSESSED_SHEEP.get(), config -> config.possessedSheep,
+            DFTMSounds.POSSESSED_SHEEP_AMBIENT.get(), DFTMSounds.POSSESSED_SHEEP_ATTACK.get(), (from, to) ->
             {
                 to.setColor(from.getColor());
                 to.setSheared(from.isSheared());
             });
-    public static final Kind<Cow> COW = new Kind<>(Cow.class, EntityTypes.COW, DFTMEntities.POSSESSED_COW, config -> config.possessedCows,
-            DFTMSounds.POSSESSED_COW_AMBIENT, DFTMSounds.POSSESSED_COW_ATTACK, (from, to) ->
+    public static final Kind<Cow> COW = new Kind<>(Cow.class, EntityTypes.COW, DFTMEntities.POSSESSED_COW.get(), config -> config.possessedCows,
+            DFTMSounds.POSSESSED_COW_AMBIENT.get(), DFTMSounds.POSSESSED_COW_ATTACK.get(), (from, to) ->
             {
                 copyComponent(from, to, DataComponents.COW_VARIANT);
                 copyComponent(from, to, DataComponents.COW_SOUND_VARIANT);
             });
     //its saddle is equipment: the conversion keeps it
-    public static final Kind<Pig> PIG = new Kind<>(Pig.class, EntityTypes.PIG, DFTMEntities.POSSESSED_PIG, config -> config.possessedPigs,
-            DFTMSounds.POSSESSED_PIG_AMBIENT, DFTMSounds.POSSESSED_PIG_ATTACK, (from, to) ->
+    public static final Kind<Pig> PIG = new Kind<>(Pig.class, EntityTypes.PIG, DFTMEntities.POSSESSED_PIG.get(), config -> config.possessedPigs,
+            DFTMSounds.POSSESSED_PIG_AMBIENT.get(), DFTMSounds.POSSESSED_PIG_ATTACK.get(), (from, to) ->
             {
                 copyComponent(from, to, DataComponents.PIG_VARIANT);
                 copyComponent(from, to, DataComponents.PIG_SOUND_VARIANT);
             });
-    public static final Kind<Chicken> CHICKEN = new Kind<>(Chicken.class, EntityTypes.CHICKEN, DFTMEntities.POSSESSED_CHICKEN, config -> config.possessedChickens,
-            DFTMSounds.POSSESSED_CHICKEN_AMBIENT, DFTMSounds.POSSESSED_CHICKEN_ATTACK, (from, to) ->
+    public static final Kind<Chicken> CHICKEN = new Kind<>(Chicken.class, EntityTypes.CHICKEN, DFTMEntities.POSSESSED_CHICKEN.get(), config -> config.possessedChickens,
+            DFTMSounds.POSSESSED_CHICKEN_AMBIENT.get(), DFTMSounds.POSSESSED_CHICKEN_ATTACK.get(), (from, to) ->
             {
                 copyComponent(from, to, DataComponents.CHICKEN_VARIANT);
                 copyComponent(from, to, DataComponents.CHICKEN_SOUND_VARIANT);

@@ -302,10 +302,10 @@ public class HerobrineEntity extends Monster
     private void teleportWithSmoke(ServerLevel level, Vec3 destination)
     {
         this.pursuit.reset(level);
-        HauntEffects.puffOfSmoke(level, this.position(), 20, DFTMSounds.BLINK, 1.0F, 1.0F);
+        HauntEffects.puffOfSmoke(level, this.position(), 20, DFTMSounds.BLINK.get(), 1.0F, 1.0F);
         this.teleportTo(destination.x, destination.y, destination.z);
         this.getNavigation().stop();
-        HauntEffects.puffOfSmoke(level, destination, 20, DFTMSounds.BLINK, 1.0F, 1.2F);
+        HauntEffects.puffOfSmoke(level, destination, 20, DFTMSounds.BLINK.get(), 1.0F, 1.2F);
     }
 
     //lightning
@@ -442,8 +442,8 @@ public class HerobrineEntity extends Monster
     @Override public boolean removeWhenFarAway(double distSqr) {return false;}
     @Override public boolean canBeLeashed() {return false;}
     @Override protected boolean canRide(Entity vehicle) {return false;}
-    @Override protected SoundEvent getHurtSound(DamageSource source) {return DFTMSounds.HEROBRINE_HURT;}
-    @Override protected SoundEvent getDeathSound() {return DFTMSounds.HEROBRINE_DEATH;}
+    @Override protected SoundEvent getHurtSound(DamageSource source) {return DFTMSounds.HEROBRINE_HURT.get();}
+    @Override protected SoundEvent getDeathSound() {return DFTMSounds.HEROBRINE_DEATH.get();}
 
     //boss bar
     @Override public void startSeenByPlayer(ServerPlayer player)

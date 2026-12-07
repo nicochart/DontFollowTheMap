@@ -36,7 +36,7 @@ public class TorchSwaps
 
     private TorchSwaps(List<Swap> swaps) {this.swaps = new ArrayList<>(swaps);}
 
-    public static TorchSwaps get(ServerLevel level) {return level.getAttachedOrCreate(DFTMAttachments.TORCH_SWAPS);}
+    public static TorchSwaps get(ServerLevel level) {return level.getData(DFTMAttachments.TORCH_SWAPS);}
 
     public boolean isEmpty() {return this.swaps.isEmpty();}
 

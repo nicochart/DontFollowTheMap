@@ -4,7 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
 import fr.factionbedrock.dontfollowthemap.DontFollowTheMap;
-import net.fabricmc.loader.api.FabricLoader;
+import net.neoforged.fml.loading.FMLPaths;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -66,7 +66,7 @@ public class DFTMConfig
 
     public static void load()
     {
-        Path path = FabricLoader.getInstance().getConfigDir().resolve(DontFollowTheMap.MODID + ".json");
+        Path path = FMLPaths.CONFIGDIR.get().resolve(DontFollowTheMap.MODID + ".json");
         if (Files.exists(path))
         {
             try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8))

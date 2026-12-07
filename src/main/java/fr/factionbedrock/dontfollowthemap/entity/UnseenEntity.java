@@ -110,7 +110,7 @@ public class UnseenEntity extends PathfinderMob
 
     public static UnseenEntity spawn(ServerLevel level, BlockPos spot, ServerPlayer victim, List<ItemEntity> drops)
     {
-        UnseenEntity unseen = new UnseenEntity(DFTMEntities.UNSEEN, level);
+        UnseenEntity unseen = new UnseenEntity(DFTMEntities.UNSEEN.get(), level);
         unseen.snapTo(spot.getX() + 0.5D, spot.getY(), spot.getZ() + 0.5D, victim.getRandom().nextFloat() * 360.0F, 0.0F);
         unseen.victimId = victim.getUUID();
         unseen.wanted = Mth.nextInt(victim.getRandom(), MIN_LOOT, MAX_LOOT);
@@ -258,7 +258,7 @@ public class UnseenEntity extends PathfinderMob
     private void leave(ServerLevel level, boolean withSmoke)
     {
         this.gone = true;
-        if (withSmoke) {HauntEffects.puffOfSmoke(level, this.position(), 20, DFTMSounds.VANISH, 1.0F, 1.2F);}
+        if (withSmoke) {HauntEffects.puffOfSmoke(level, this.position(), 20, DFTMSounds.VANISH.get(), 1.0F, 1.2F);}
         this.discard();
     }
 

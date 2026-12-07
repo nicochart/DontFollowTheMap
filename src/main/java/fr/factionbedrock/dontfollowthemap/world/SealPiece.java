@@ -42,11 +42,11 @@ public class SealPiece extends StructurePiece
 
     public SealPiece(int west, int floorY, int north, Direction direction)
     {
-        super(DFTMStructures.SEAL_PIECE, 0, makeBoundingBox(west, floorY, north, direction, SIZE, HEIGHT, SIZE));
+        super(DFTMStructures.SEAL_PIECE.get(), 0, makeBoundingBox(west, floorY, north, direction, SIZE, HEIGHT, SIZE));
         this.setOrientation(direction);
     }
 
-    public SealPiece(CompoundTag tag) {super(DFTMStructures.SEAL_PIECE, tag);}
+    public SealPiece(CompoundTag tag) {super(DFTMStructures.SEAL_PIECE.get(), tag);}
 
     @Override protected void addAdditionalSaveData(StructurePieceSerializationContext context, CompoundTag tag) {}
 
@@ -104,7 +104,7 @@ public class SealPiece extends StructurePiece
         }
 
         //the seal, chained in the four directions to anchors holding a candle
-        this.placeBlock(level, DFTMBlocks.SEAL.defaultBlockState(), CENTER, 1, CENTER, chunkBB);
+        this.placeBlock(level, DFTMBlocks.SEAL.get().defaultBlockState(), CENTER, 1, CENTER, chunkBB);
         BlockState chainX = Blocks.IRON_CHAIN.defaultBlockState().setValue(ChainBlock.AXIS, Direction.Axis.X);
         BlockState chainZ = Blocks.IRON_CHAIN.defaultBlockState().setValue(ChainBlock.AXIS, Direction.Axis.Z);
         BlockState anchorCandle = Blocks.DYED_CANDLE.pick(DyeColor.WHITE).defaultBlockState().setValue(CandleBlock.LIT, true);
