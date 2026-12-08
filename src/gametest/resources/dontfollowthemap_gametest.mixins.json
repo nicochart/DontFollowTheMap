@@ -1,0 +1,13 @@
+{
+	"required": true,
+	"package": "fr.factionbedrock.dontfollowthemap.gametest.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"mixins": [
+		"GameTestServerMixin",
+		"StructureGridSpawnerMixin",
+		"TestInstanceBlockEntityMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

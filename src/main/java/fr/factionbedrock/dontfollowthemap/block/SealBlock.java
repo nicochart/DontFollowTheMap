@@ -59,11 +59,11 @@ public class SealBlock extends Block
             {
                 case SEALED ->
                 {
-                    serverPlayer.sendOverlayMessage(Component.translatable("block.dontfollowthemap.seal.sealed"));
+                    serverPlayer.displayClientMessage(Component.translatable("block.dontfollowthemap.seal.sealed"), true);
                     serverLevel.playSound(null, pos, DFTMSounds.SEAL_REFUSE.get(), SoundSource.BLOCKS, 1.0F, 1.0F);
                 }
                 case OPEN -> SealEvents.callBack(serverLevel, pos, serverPlayer);
-                case SHATTERED -> serverPlayer.sendOverlayMessage(Component.translatable("block.dontfollowthemap.seal.shattered"));
+                case SHATTERED -> serverPlayer.displayClientMessage(Component.translatable("block.dontfollowthemap.seal.shattered"), true);
             }
         }
         return InteractionResult.SUCCESS;

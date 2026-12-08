@@ -37,7 +37,7 @@ import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.CanPlayerSleepEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerWakeUpEvent;
-import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
@@ -81,7 +81,7 @@ public class HauntingDirector
         //last, and only if nothing cancelled them: they are about to happen then (a death is also played out on clients)
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, LivingDeathEvent.class, event -> {if (!event.getEntity().level().isClientSide()) {onDeath(event.getEntity(), event.getSource());}});
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, CanPlayerSleepEvent.class, event -> {if (event.getProblem() == null) {onStartSleeping(event.getEntity(), event.getPos());}});
-        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, BreakBlockEvent.class, event -> {if (event.getPlayer() instanceof ServerPlayer serverPlayer) {onBlockBroken(serverPlayer, event.getPos());}});
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, BlockEvent.BreakEvent.class, event -> {if (event.getPlayer() instanceof ServerPlayer serverPlayer) {onBlockBroken(serverPlayer, event.getPos());}});
         NeoForge.EVENT_BUS.addListener(PlayerWakeUpEvent.class, event -> {if (event.getEntity() instanceof ServerPlayer player) {player.getSleepingPos().ifPresent(bedPos -> onWakeUp(player, bedPos));}});
         NeoForge.EVENT_BUS.addListener(EntityJoinLevelEvent.class, event -> {if (event.getEntity() instanceof ItemEntity item) {SealMaps.onItemLoaded(item);}});
     }
@@ -285,7 +285,7 @@ public class HauntingDirector
         {
             player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 60));
             player.level().playSound(null, player.getX(), player.getY(), player.getZ(), DFTMSounds.GRAVE_WAKE, SoundSource.HOSTILE, 1.0F, 1.0F);
-            player.sendOverlayMessage(Component.translatable("message.dontfollowthemap.grave").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+            player.displayClientMessage(Component.translatable("message.dontfollowthemap.grave").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC), true);
             DFTMAdvancements.award(player, "rest_in_peace");
         });
     }

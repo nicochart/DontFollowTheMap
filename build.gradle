@@ -11,7 +11,7 @@ base {
 	archivesName = project.archives_base_name
 }
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 // In-game tests (src/gametest, a mod of their own, loaded by these two runs only):
 // ./gradlew runGameTest        -> server game tests (headless, every haunting event and the boss)
@@ -25,6 +25,11 @@ sourceSets {
 
 neoForge {
 	version = project.neo_version
+
+	parchment {
+		mappingsVersion = project.parchment_mappings_version
+		minecraftVersion = project.parchment_minecraft_version
+	}
 
 	mods {
 		"${mod_id}" {

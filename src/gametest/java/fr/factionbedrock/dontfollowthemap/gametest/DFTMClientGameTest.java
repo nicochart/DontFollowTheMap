@@ -99,7 +99,7 @@ public class DFTMClientGameTest
             server.runOnServer(minecraftServer ->
             {
                 ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
-                minecraftServer.overworld().getEntitiesOfClass(Animal.class, new AABB(-9.0D, -61.0D, 7.0D, 9.0D, -57.0D, 10.0D), animal -> animal.entityTags().contains("possess"))
+                minecraftServer.overworld().getEntitiesOfClass(Animal.class, new AABB(-9.0D, -61.0D, 7.0D, 9.0D, -57.0D, 10.0D), animal -> animal.getTags().contains("possess"))
                         .forEach(animal -> PossessableAnimals.possess(animal, player));
             });
             server.runCommand("tp @a 0.5 -60 0.5 0 10");
@@ -136,7 +136,7 @@ public class DFTMClientGameTest
             {
                 check(HerobrineSounds.isAmbienceOn(), "Close to him, the player must hear his ambience");
                 check(HerobrineSounds.presence() > 0.8F, "Close to him and looking at him, the player must feel him fully (" + HerobrineSounds.presence() + ")");
-                check(client.gameRenderer.getAppliedPostEffects().contains(HauntedScreen.EFFECT), "Seeing him, the screen must turn into an old film");
+                check(HauntedScreen.isDrawn(), "Seeing him, the screen must turn into an old film");
                 check(ScrambledCoordinates.isActive() && !positionLines(client).getFirst().equals(realPosition(client)), "With him around, the debug screen must lie about where the player is");
                 client.debugEntries.toggleDebugOverlay();
             });
@@ -501,7 +501,7 @@ public class DFTMClientGameTest
     /** The last picture the game drew, as the player saw it (screenshots/name in the game directory). */
     private static void grabFrame(Minecraft client, String name)
     {
-        Screenshot.grab(client.gameDirectory, name, client.gameRenderer.mainRenderTarget(), 1, message -> {});
+        Screenshot.grab(client.gameDirectory, name, client.getMainRenderTarget(), 1, message -> {});
     }
 
     /** The position lines the debug screen (F3) would show right now. */

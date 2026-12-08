@@ -5,6 +5,9 @@ modId="dontfollowthemap_gametest"
 version="1.0.0"
 displayName="Don't Follow the Map - game tests"
 
+[[mixins]]
+config="dontfollowthemap_gametest.mixins.json"
+
 [[dependencies.dontfollowthemap_gametest]]
 modId="dontfollowthemap"
 type="required"

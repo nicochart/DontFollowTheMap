@@ -94,8 +94,9 @@ public class SealMaps
             ItemStack stack = inventory.getItem(slot);
             if (!isWorthless(player.level().getServer(), stack)) {continue;}
             inventory.setItem(slot, ItemStack.EMPTY);
-            ItemEntity item = player.createItemStackToDrop(stack, false, true);
-            if (item != null) {player.level().addFreshEntity(item);}
+            //thrown from their hand, but not counted in their statistics as an item they dropped
+            ItemEntity item = player.drop(stack, false, false);
+            if (item != null) {item.setThrower(player);}
         }
     }
 

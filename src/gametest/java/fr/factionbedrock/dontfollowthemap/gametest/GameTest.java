@@ -14,7 +14,6 @@ public @interface GameTest
 {
     /** One of the environments DFTMGameTestMod defines. */
     String environment() default DFTMGameTestMod.DEFAULT_ENVIRONMENT;
-    String dimension() default "minecraft:overworld";
     /** 8x8x8 blocks of air. */
     String structure() default DFTMGameTestMod.MODID + ":empty";
     int maxTicks() default 20;
@@ -26,6 +25,6 @@ public @interface GameTest
     int requiredSuccesses() default 1;
     /** Without it, the test is enclosed in barriers. */
     boolean skyAccess() default false;
-    /** Layers of empty blocks around the structure. */
+    /** Layers of empty blocks around the structure, as in 26.3: 1.21.11 has none of its own (gametest/mixin). */
     int padding() default 1;
 }

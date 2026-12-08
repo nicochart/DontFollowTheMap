@@ -39,7 +39,6 @@ import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -304,11 +303,11 @@ public class HerobrineApparitionEntity extends PathfinderMob
         if (this.tickCount % 5 == 1) {this.getNavigation().moveTo(target, speed);}
         if (!this.canHit(target) && !this.pursuit.canHitThrough(target)) {return;}
         if (Players.isShieldedFrom(target, this)) {this.blinkRightBehind(level, target);}
-        this.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
+        this.swing(InteractionHand.MAIN_HAND);
         DamageSource source = this.damageSources().mobAttack(this);
         if (target.hurtServer(level, source, damage))
         {
-            if (extraKnockback > 0.0D) {target.knockback(extraKnockback, this.getX() - target.getX(), this.getZ() - target.getZ(), source, damage);}
+            if (extraKnockback > 0.0D) {target.knockback(extraKnockback, this.getX() - target.getX(), this.getZ() - target.getZ());}
             if (effect != null) {target.addEffect(effect, this);}
         }
         this.vanish(level, true);
@@ -355,7 +354,7 @@ public class HerobrineApparitionEntity extends PathfinderMob
         {
             //a raised shield: it is behind them at once
             if (Players.isShieldedFrom(target, this)) {this.blinkRightBehind(level, target);}
-            this.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
+            this.swing(InteractionHand.MAIN_HAND);
             if (target.hurtServer(level, this.damageSources().mobAttack(this), STALK_DAMAGE)) {target.addEffect(new MobEffectInstance(MobEffects.DARKNESS, STALK_DARKNESS_TICKS), this);}
             this.blinkTicks = BLINK_AFTER_BLOW_TICKS;
         }
@@ -443,7 +442,7 @@ public class HerobrineApparitionEntity extends PathfinderMob
                 SoundType sound = cobweb.getSoundType();
                 level.playSound(null, this.web, sound.getPlaceSound(), SoundSource.BLOCKS, (sound.getVolume() + 1.0F) / 2.0F, sound.getPitch() * 0.8F);
                 level.gameEvent(this, GameEvent.BLOCK_PLACE, this.web);
-                this.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
+                this.swing(InteractionHand.MAIN_HAND);
             }
             this.web = null;
         }

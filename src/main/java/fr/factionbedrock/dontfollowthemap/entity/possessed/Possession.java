@@ -240,7 +240,7 @@ public class Possession
             victim.hurtServer(level, blow, damage);
             //it bounces off (its path is over: back where it started, the same path again would count as already walked)
             this.animal.getNavigation().stop();
-            this.animal.knockback(0.5D, victim.getX() - this.animal.getX(), victim.getZ() - this.animal.getZ(), blow, 0.0F);
+            this.animal.knockback(0.5D, victim.getX() - this.animal.getX(), victim.getZ() - this.animal.getZ());
             return false;
         }
         DamageSource bite = new DamageSource(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(BITE), this.animal);
@@ -249,7 +249,7 @@ public class Possession
             //the cow's charge throws them back
             double knockback = this.animal.getAttributeValue(Attributes.ATTACK_KNOCKBACK);
             float yaw = this.animal.getYRot() * Mth.DEG_TO_RAD;
-            if (knockback > 0.0D) {victim.knockback(knockback * 0.5D, Mth.sin(yaw), -Mth.cos(yaw), bite, damage);}
+            if (knockback > 0.0D) {victim.knockback(knockback * 0.5D, Mth.sin(yaw), -Mth.cos(yaw));}
         }
         this.animal.setLastHurtMob(victim);
         return true;

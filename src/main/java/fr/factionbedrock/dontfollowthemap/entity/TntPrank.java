@@ -1,6 +1,7 @@
 package fr.factionbedrock.dontfollowthemap.entity;
 
 import fr.factionbedrock.dontfollowthemap.haunting.HauntSpots;
+import fr.factionbedrock.dontfollowthemap.mixin.TntBlockMixin;
 import fr.factionbedrock.dontfollowthemap.registry.DFTMSounds;
 import fr.factionbedrock.dontfollowthemap.util.Facing;
 import fr.factionbedrock.dontfollowthemap.util.HauntEffects;
@@ -18,10 +19,8 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.TntBlock;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
@@ -93,10 +92,10 @@ public class TntPrank
         Facing.turn(this.herobrine, Vec3.atCenterOf(this.tnt));
         if (this.ticks == LIGHT_TICKS)
         {
-            this.herobrine.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
+            this.herobrine.swing(InteractionHand.MAIN_HAND);
             level.playSound(null, this.tnt, SoundEvents.FLINTANDSTEEL_USE, SoundSource.BLOCKS, 1.0F, level.getRandom().nextFloat() * 0.4F + 0.8F);
             //lit as a player lights it (TntBlock.useItemOn): what blows up is up to the game rules, not to mob griefing
-            if (level.getBlockState(this.tnt).is(Blocks.TNT) && TntBlock.prime(level, this.tnt, this.herobrine, new ItemStack(Items.FLINT_AND_STEEL)))
+            if (level.getBlockState(this.tnt).is(Blocks.TNT) && TntBlockMixin.dontfollowthemap$prime(level, this.tnt, this.herobrine))
             {
                 level.setBlock(this.tnt, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL_IMMEDIATE);
             }
@@ -150,7 +149,7 @@ public class TntPrank
 
     private void pour(ServerLevel level, BlockPos at)
     {
-        this.herobrine.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
+        this.herobrine.swing(InteractionHand.MAIN_HAND);
         level.playSound(null, at, SoundEvents.BUCKET_EMPTY, SoundSource.BLOCKS, 1.0F, 1.0F);
         if (level.getBlockState(at).canBeReplaced() && level.getFluidState(at).isEmpty())
         {
@@ -165,7 +164,7 @@ public class TntPrank
     {
         BlockPos at = this.water;
         if (at == null || !level.getFluidState(at).isSourceOfType(Fluids.WATER)) {return;}
-        this.herobrine.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
+        this.herobrine.swing(InteractionHand.MAIN_HAND);
         level.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         level.playSound(null, at, SoundEvents.BUCKET_FILL, SoundSource.BLOCKS, 1.0F, 1.0F);
         level.gameEvent(this.herobrine, GameEvent.FLUID_PICKUP, at);
@@ -195,7 +194,7 @@ public class TntPrank
         item.setDeltaMovement(way.x * 0.3D, 0.1D, way.z * 0.3D);
         item.setPickUpDelay(20);
         level.addFreshEntity(item);
-        this.herobrine.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
+        this.herobrine.swing(InteractionHand.MAIN_HAND);
         this.herobrine.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
     }
 

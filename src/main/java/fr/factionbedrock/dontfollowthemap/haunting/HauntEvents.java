@@ -495,7 +495,7 @@ public class HauntEvents
         apparition.faceTowards(player);
         player.stopSleepInBed(true, true);
         appearSuddenly(level, Vec3.atCenterOf(spot));
-        player.sendOverlayMessage(Component.translatable("message.dontfollowthemap.bed_scare"));
+        player.displayClientMessage(Component.translatable("message.dontfollowthemap.bed_scare"), true);
         return true;
     }
 

@@ -11,7 +11,6 @@ import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 
 /**
@@ -37,10 +36,14 @@ public class HauntedScreen
     @Nullable private static DynamicTexture strengthTexture;
     private static int uploadedStrength = -1;
     private static float strength;
+    /** Whether the post effect is drawn over the level (GameRendererPostEffectMixin). */
+    private static boolean drawn;
     /** The watching apparitions the player saw and still feels (network ids). */
     private static Set<Integer> felt = new HashSet<>();
 
     public static float strength() {return strength;}
+
+    public static boolean isDrawn() {return drawn;}
 
     /** Herobrine appears all of a sudden (HerobrineAppearedPayload): the effect is there at once, then fades out. */
     public static void jolt() {strength = 1.0F;}
@@ -51,6 +54,7 @@ public class HauntedScreen
         if (minecraft.level == null || player == null)
         {
             strength = 0.0F;
+            drawn = false;
             felt.clear();
             return;
         }
@@ -60,15 +64,8 @@ public class HauntedScreen
         float target = HerobrineSounds.isFightMusicOn() ? 0.0F : presence;
         strength = target > strength ? Math.min(target, strength + FADE_IN_PER_TICK) : Math.max(target, strength - FADE_OUT_PER_TICK);
         float shown = strength * minecraft.options.screenEffectScale().get().floatValue();
-        //the post effects the server asks for: they are drawn every frame, and replaced whenever the server sends new ones
-        List<Identifier> effects = player.getActivePostEffects();
-        if (shown <= 0.0F)
-        {
-            effects.remove(EFFECT);
-            return;
-        }
-        upload(minecraft, shown);
-        if (!effects.contains(EFFECT)) {effects.add(EFFECT);}
+        drawn = shown > 0.0F;
+        if (drawn) {upload(minecraft, shown);}
     }
 
     /** How strongly the player feels the watching apparitions they saw (0 if none), fainter from afar; keeps track of those they still feel. */

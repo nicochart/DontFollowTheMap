@@ -53,7 +53,7 @@ public class ClientGameTestContext
         NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event ->
         {
             ticked(true);
-            if (started || Minecraft.getInstance().gui.overlay() != null) {return;}
+            if (started || Minecraft.getInstance().getOverlay() != null) {return;}
             started = true;
             Thread thread = new Thread(() -> run(test), "Client game test");
             thread.setDaemon(true);
@@ -104,7 +104,7 @@ public class ClientGameTestContext
             options.getSoundSourceOptionInstance(SoundSource.MUSIC).set(0.0D);
             options.pauseOnLostFocus = false;
             options.save();
-            if (!(client.gui.screen() instanceof TitleScreen)) {client.gui.setScreen(new TitleScreen());}
+            if (!(client.screen instanceof TitleScreen)) {client.setScreen(new TitleScreen());}
         });
     }
 
@@ -146,7 +146,7 @@ public class ClientGameTestContext
     public void takeScreenshot(String name)
     {
         String file = String.format(Locale.ROOT, "%04d_%s.png", screenshots++, name);
-        this.runOnClient(client -> Screenshot.grab(client.gameDirectory, file, client.gameRenderer.mainRenderTarget(), 1, message -> {}));
+        this.runOnClient(client -> Screenshot.grab(client.gameDirectory, file, client.getMainRenderTarget(), 1, message -> {}));
     }
 
     public WorldBuilder worldBuilder() {return new WorldBuilder();}
@@ -163,11 +163,11 @@ public class ClientGameTestContext
         this.runOnClient(client ->
         {
             String text = Component.translatable(translationKey).getString();
-            for (GuiEventListener child : client.gui.screen().children())
+            for (GuiEventListener child : client.screen.children())
             {
                 if (child instanceof Button button && button.getMessage().getString().equals(text)) {button.onPress(new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0)); return;}
             }
-            throw new AssertionError("Could not find button '" + translationKey + "' in " + client.gui.screen());
+            throw new AssertionError("Could not find button '" + translationKey + "' in " + client.screen);
         });
     }
 
@@ -190,8 +190,8 @@ public class ClientGameTestContext
         {
             runOnClient(client ->
             {
-                CreateWorldScreen.openFresh(client, () -> client.gui.setScreen(new TitleScreen()));
-                WorldCreationUiState settings = ((CreateWorldScreen) client.gui.screen()).getUiState();
+                CreateWorldScreen.openFresh(client, () -> client.setScreen(new TitleScreen()));
+                WorldCreationUiState settings = ((CreateWorldScreen) client.screen).getUiState();
                 settings.setWorldType(new WorldCreationUiState.WorldTypeEntry(settings.getSettings().worldgenLoadContext().lookupOrThrow(Registries.WORLD_PRESET).getOrThrow(WorldPresets.FLAT)));
                 settings.setSeed("1");
                 settings.setGenerateStructures(false);
@@ -201,7 +201,7 @@ public class ClientGameTestContext
                 settings.getGameRules().set(GameRules.RESPAWN_RADIUS, 0, null);
             });
             clickScreenButton("selectWorld.create");
-            waitFor(client -> client.level != null && !(client.gui.screen() instanceof LevelLoadingScreen), SharedConstants.TICKS_PER_MINUTE);
+            waitFor(client -> client.level != null && !(client.screen instanceof LevelLoadingScreen), SharedConstants.TICKS_PER_MINUTE);
             return new TestSingleplayerContext(ClientGameTestContext.this, computeOnClient(Minecraft::getSingleplayerServer));
         }
     }

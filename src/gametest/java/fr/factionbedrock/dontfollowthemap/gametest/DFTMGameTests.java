@@ -26,6 +26,7 @@ import fr.factionbedrock.dontfollowthemap.haunting.TorchSwaps;
 import fr.factionbedrock.dontfollowthemap.haunting.TunnelWatcher;
 import fr.factionbedrock.dontfollowthemap.haunting.WorldPeace;
 import fr.factionbedrock.dontfollowthemap.item.SealMaps;
+import fr.factionbedrock.dontfollowthemap.mixin.TntBlockMixin;
 import fr.factionbedrock.dontfollowthemap.registry.DFTMBlocks;
 import fr.factionbedrock.dontfollowthemap.registry.DFTMEntities;
 import fr.factionbedrock.dontfollowthemap.registry.DFTMItems;
@@ -67,14 +68,13 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.chicken.Chicken;
 import net.minecraft.world.entity.animal.chicken.ChickenVariants;
 import net.minecraft.world.entity.animal.cow.Cow;
-import net.minecraft.world.entity.animal.cow.CowSoundVariants;
 import net.minecraft.world.entity.animal.cow.CowVariants;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.animal.pig.Pig;
@@ -96,7 +96,6 @@ import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.TntBlock;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.piston.PistonBaseBlock;
@@ -104,7 +103,6 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.WallSignBlock;
 import net.minecraft.world.level.block.WallTorchBlock;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
-import net.minecraft.world.level.block.entity.SignTextSlot;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
@@ -273,7 +271,7 @@ public class DFTMGameTests
     public void bedScareShowsHimNextToTheBed(GameTestHelper helper)
     {
         floor(helper, 0, 7, Blocks.STONE);
-        BlockState bed = Blocks.BED.pick(DyeColor.RED).defaultBlockState().setValue(BedBlock.FACING, Direction.SOUTH);
+        BlockState bed = Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.SOUTH);
         helper.setBlock(new BlockPos(3, 1, 3), bed.setValue(BedBlock.PART, BedPart.FOOT));
         helper.setBlock(new BlockPos(3, 1, 4), bed.setValue(BedBlock.PART, BedPart.HEAD));
         ServerPlayer player = player(helper, 3, 1, 4, 0.0F);
@@ -428,7 +426,7 @@ public class DFTMGameTests
         Map<ResourceKey<Biome>, SignWoods.Wood> woods = Map.ofEntries(Map.entry(Biomes.TAIGA, SignWoods.SPRUCE), Map.entry(Biomes.SNOWY_PLAINS, SignWoods.SPRUCE),
                 Map.entry(Biomes.CHERRY_GROVE, SignWoods.CHERRY), Map.entry(Biomes.SAVANNA, SignWoods.ACACIA), Map.entry(Biomes.JUNGLE, SignWoods.JUNGLE),
                 Map.entry(Biomes.DARK_FOREST, SignWoods.DARK_OAK), Map.entry(Biomes.PALE_GARDEN, SignWoods.PALE_OAK), Map.entry(Biomes.MANGROVE_SWAMP, SignWoods.MANGROVE),
-                Map.entry(Biomes.DAPPLED_FOREST, SignWoods.POPLAR), Map.entry(Biomes.BIRCH_FOREST, SignWoods.BIRCH), Map.entry(Biomes.DESERT, SignWoods.OAK));
+                Map.entry(Biomes.BIRCH_FOREST, SignWoods.BIRCH), Map.entry(Biomes.DESERT, SignWoods.OAK));
         woods.forEach((biome, wood) -> helper.assertTrue(SignWoods.localWood(biomes.getOrThrow(biome), random) == wood, "The signs of " + biome.identifier() + " must be made of the wood that grows there"));
         //once in a while, a wood from elsewhere
         Set<Block> signs = new HashSet<>();
@@ -447,11 +445,8 @@ public class DFTMGameTests
     @GameTest(maxTicks = 800, skyAccess = true, padding = 16)
     public void possessedCowKeepsItsVariantAndLetsGo(GameTestHelper helper)
     {
-        possessionStaresStrikesAndLetsGo(helper, PossessableAnimals.COW, cow ->
-        {
-            setVariant(helper, cow, DataComponents.COW_VARIANT, CowVariants.WARM);
-            setVariant(helper, cow, DataComponents.COW_SOUND_VARIANT, CowSoundVariants.MOODY);
-        }, cow -> hasVariant(cow, DataComponents.COW_VARIANT, CowVariants.WARM) && hasVariant(cow, DataComponents.COW_SOUND_VARIANT, CowSoundVariants.MOODY));
+        possessionStaresStrikesAndLetsGo(helper, PossessableAnimals.COW, cow -> setVariant(helper, cow, DataComponents.COW_VARIANT, CowVariants.WARM),
+                cow -> hasVariant(cow, DataComponents.COW_VARIANT, CowVariants.WARM));
     }
 
     @GameTest(maxTicks = 800, skyAccess = true, padding = 16)
@@ -467,8 +462,9 @@ public class DFTMGameTests
     @GameTest(maxTicks = 800, skyAccess = true, padding = 16)
     public void possessedChickenKeepsItsVariantAndLetsGo(GameTestHelper helper)
     {
-        possessionStaresStrikesAndLetsGo(helper, PossessableAnimals.CHICKEN, chicken -> setVariant(helper, chicken, DataComponents.CHICKEN_VARIANT, ChickenVariants.WARM),
-                chicken -> hasVariant(chicken, DataComponents.CHICKEN_VARIANT, ChickenVariants.WARM));
+        //1.21.11: the chicken's variant component may hold a mere key (EitherHolder), unlike the cow's and the pig's: set and read on the chicken itself
+        possessionStaresStrikesAndLetsGo(helper, PossessableAnimals.CHICKEN, chicken -> chicken.setVariant(helper.getLevel().registryAccess().getOrThrow(ChickenVariants.WARM)),
+                chicken -> chicken.getVariant().is(ChickenVariants.WARM));
     }
 
     @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 300, skyAccess = true, padding = 10)
@@ -480,8 +476,8 @@ public class DFTMGameTests
         //one player with no armor, one in full iron (mock players never tick: their armor would never count, their armor value is given right away)
         ServerPlayer bare = survivalPlayer(helper, 1, 1, 0, 0.0F), armored = survivalPlayer(helper, 6, 1, 0, 0.0F);
         armored.getAttribute(Attributes.ARMOR).setBaseValue(15.0D);
-        List<Animal> possessed = List.of(PossessableAnimals.SHEEP.possess(helper.spawn(EntityTypes.SHEEP, new BlockPos(1, 1, 5)), bare),
-                PossessableAnimals.SHEEP.possess(helper.spawn(EntityTypes.SHEEP, new BlockPos(6, 1, 5)), armored));
+        List<Animal> possessed = List.of(PossessableAnimals.SHEEP.possess(helper.spawn(EntityType.SHEEP, new BlockPos(1, 1, 5)), bare),
+                PossessableAnimals.SHEEP.possess(helper.spawn(EntityType.SHEEP, new BlockPos(6, 1, 5)), armored));
         //close enough for them to charge
         teleport(helper, bare, 1, 1, 3, 0.0F);
         teleport(helper, armored, 6, 1, 3, 0.0F);
@@ -515,13 +511,13 @@ public class DFTMGameTests
     public void onlyFreeAdultsOfTheAllowedKindsCanBePossessed(GameTestHelper helper)
     {
         floor(helper, 0, 7, Blocks.STONE);
-        Cow cow = helper.spawn(EntityTypes.COW, new BlockPos(1, 1, 1));
-        Cow calf = helper.spawn(EntityTypes.COW, new BlockPos(3, 1, 1));
+        Cow cow = helper.spawn(EntityType.COW, new BlockPos(1, 1, 1));
+        Cow calf = helper.spawn(EntityType.COW, new BlockPos(3, 1, 1));
         calf.setBaby(true);
-        Sheep sheep = helper.spawn(EntityTypes.SHEEP, new BlockPos(5, 1, 1));
-        Pig pigWithoutAi = helper.spawn(EntityTypes.PIG, new BlockPos(1, 1, 4));
+        Sheep sheep = helper.spawn(EntityType.SHEEP, new BlockPos(5, 1, 1));
+        Pig pigWithoutAi = helper.spawn(EntityType.PIG, new BlockPos(1, 1, 4));
         pigWithoutAi.setNoAi(true);
-        Chicken jockey = helper.spawn(EntityTypes.CHICKEN, new BlockPos(4, 1, 4));
+        Chicken jockey = helper.spawn(EntityType.CHICKEN, new BlockPos(4, 1, 4));
         jockey.setChickenJockey(true);
         Animal alreadyPossessed = helper.spawn(DFTMEntities.POSSESSED_COW.get(), new BlockPos(6, 1, 6));
 
@@ -1122,7 +1118,7 @@ public class DFTMGameTests
         helper.assertTrue(area.stream().anyMatch(pos -> level.getBlockState(pos).is(Blocks.CHEST)), "Something must be buried under the seal");
         helper.assertTrue(area.stream().filter(pos -> level.getBlockState(pos).is(Blocks.SOUL_LANTERN)).count() == 4, "The four pillars must hold a soul lantern");
         boolean warning = area.stream().anyMatch(pos -> level.getBlockEntity(pos) instanceof SignBlockEntity sign && sign.isWaxed()
-                && sign.getText(SignTextSlot.FRONT).getMessages(false).get(1).getContents() instanceof TranslatableContents text && text.getKey().equals("sign.dontfollowthemap.shrine.1"));
+                && sign.getText(true).getMessages(false)[1].getContents() instanceof TranslatableContents text && text.getKey().equals("sign.dontfollowthemap.shrine.1"));
         helper.assertTrue(warning, "The shrine must have its warning sign");
         runCommandAs(helper, player, "dontfollowthemap locate-seal");
 
@@ -1237,7 +1233,7 @@ public class DFTMGameTests
         HerobrineEntity herobrine = helper.spawn(DFTMEntities.HEROBRINE.get(), new BlockPos(1, 1, 1));
         herobrine.setSealPos(seal);
         //a punching bag: it doesn't fight back and can't die, so Herobrine keeps using his powers on it
-        IronGolem golem = helper.spawn(EntityTypes.IRON_GOLEM, new BlockPos(7, 1, 7));
+        IronGolem golem = helper.spawn(EntityType.IRON_GOLEM, new BlockPos(7, 1, 7));
         golem.setNoAi(true);
         golem.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 60, 4));
         herobrine.setTarget(golem);
@@ -1738,7 +1734,7 @@ public class DFTMGameTests
         removeBarriers(helper);
         //30 blocks away: walking after them, it would take it some 15 seconds to be back within 16 blocks
         ServerPlayer player = survivalPlayer(helper, 4, 1, 34, 180.0F);
-        Animal sheep = PossessableAnimals.SHEEP.possess(helper.spawn(EntityTypes.SHEEP, new BlockPos(4, 1, 4)), player);
+        Animal sheep = PossessableAnimals.SHEEP.possess(helper.spawn(EntityType.SHEEP, new BlockPos(4, 1, 4)), player);
         helper.succeedWhen(() ->
         {
             helper.assertTrue(sheep.distanceTo(player) < 17.0D, "Left far behind, it must run to catch up with the player, faster than any animal");
@@ -1755,7 +1751,7 @@ public class DFTMGameTests
         removeBarriers(helper);
         pillar(helper, 4, 6, 3);
         ServerPlayer player = survivalPlayer(helper, 4, 4, 6, 180.0F);
-        Animal sheep = PossessableAnimals.SHEEP.possess(helper.spawn(EntityTypes.SHEEP, new BlockPos(4, 1, 2)), player);
+        Animal sheep = PossessableAnimals.SHEEP.possess(helper.spawn(EntityType.SHEEP, new BlockPos(4, 1, 2)), player);
         //provoked: it charges
         sheep.hurtServer(level, level.damageSources().playerAttack(player), 1.0F);
         helper.succeedWhen(() ->
@@ -1775,7 +1771,7 @@ public class DFTMGameTests
         pillar(helper, 4, 6, 8);
         ServerPlayer player = survivalPlayer(helper, 4, 9, 6, 180.0F);
         player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 60, 4));
-        Animal sheep = PossessableAnimals.SHEEP.possess(helper.spawn(EntityTypes.SHEEP, new BlockPos(4, 1, 2)), player);
+        Animal sheep = PossessableAnimals.SHEEP.possess(helper.spawn(EntityType.SHEEP, new BlockPos(4, 1, 2)), player);
         sheep.hurtServer(level, level.damageSources().playerAttack(player), 1.0F);
         helper.runAfterDelay(Possession.SIEGE_MIN_TICKS - 40, () -> helper.assertTrue(sheep.isAlive(), "It must wait below the player for 20 seconds at least"));
         helper.succeedWhen(() ->
@@ -1796,7 +1792,7 @@ public class DFTMGameTests
         BlockPos top = pillar(helper, 4, 6, 8);
         ServerPlayer player = survivalPlayer(helper, 4, 9, 6, 180.0F);
         player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 60, 4));
-        Animal sheep = PossessableAnimals.SHEEP.possess(helper.spawn(EntityTypes.SHEEP, new BlockPos(4, 1, 2)), player);
+        Animal sheep = PossessableAnimals.SHEEP.possess(helper.spawn(EntityType.SHEEP, new BlockPos(4, 1, 2)), player);
         sheep.hurtServer(level, level.damageSources().playerAttack(player), 1.0F);
         //looking down at it over the edge, their middle over the ground beside the pillar (where a path from the ground would end), and hopping now and then
         helper.onEachTick(() ->
@@ -1875,7 +1871,7 @@ public class DFTMGameTests
         removeBarriers(helper);
         ServerPlayer player = survivalPlayer(helper, 4, 1, 6, 180.0F);
         raiseShield(player);
-        Animal sheep = PossessableAnimals.SHEEP.possess(helper.spawn(EntityTypes.SHEEP, new BlockPos(4, 1, 2)), player);
+        Animal sheep = PossessableAnimals.SHEEP.possess(helper.spawn(EntityType.SHEEP, new BlockPos(4, 1, 2)), player);
         sheep.hurtServer(level, level.damageSources().playerAttack(player), 1.0F);
         boolean[] bitten = {false};
         helper.onEachTick(() ->
@@ -2058,7 +2054,7 @@ public class DFTMGameTests
                 //lit by the player, as their flint and steel would
                 .thenExecute(() ->
                 {
-                    helper.assertTrue(TntBlock.prime(level, tnt, player, new ItemStack(Items.FLINT_AND_STEEL)), "The player must be able to light it");
+                    helper.assertTrue(TntBlockMixin.dontfollowthemap$prime(level, tnt, player), "The player must be able to light it");
                     level.setBlock(tnt, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL_IMMEDIATE);
                 })
                 .thenWaitUntil(() -> helper.assertTrue(enderman.isRemoved() && level.getBlockState(tnt).is(Blocks.WATER), "Herobrine must show himself and pour water on it"))

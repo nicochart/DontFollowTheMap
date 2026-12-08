@@ -87,7 +87,7 @@ public class GraveDigger
     /** The ceiling of the grave: what the player will have to dig through with bare hands. Never sand or gravel, which would fall in. */
     private static boolean isSoftGround(BlockState state)
     {
-        return !state.hasBlockEntity() && (state.is(BlockTags.SUBSTRATE_OVERWORLD) || state.is(Blocks.SNOW_BLOCK));
+        return !state.hasBlockEntity() && (state.is(BlockTags.DIRT) || state.is(Blocks.SNOW_BLOCK));
     }
 
     private static boolean isNaturalGround(BlockState state) {return !state.hasBlockEntity() && state.is(HauntSpots.NATURAL_GROUND);}

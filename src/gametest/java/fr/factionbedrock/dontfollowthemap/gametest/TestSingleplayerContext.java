@@ -33,7 +33,7 @@ public class TestSingleplayerContext implements AutoCloseable
         });
         this.context.waitFor(client -> client.level == null && client.getSingleplayerServer() == null, SharedConstants.TICKS_PER_MINUTE);
         this.context.waitTicks(2);
-        this.context.runOnClient(client -> client.gui.setScreen(new TitleScreen()));
+        this.context.runOnClient(client -> client.setScreen(new TitleScreen()));
     }
 
     public class Connection
@@ -45,7 +45,7 @@ public class TestSingleplayerContext implements AutoCloseable
         {
             int distance = client.options.getEffectiveRenderDistance();
             ChunkPos center = client.player.chunkPosition();
-            for (int z = -distance; z <= distance; z++) {for (int x = -distance; x <= distance; x++) {if (!client.level.getChunkSource().hasChunk(center.x() + x, center.z() + z)) {return false;}}}
+            for (int z = -distance; z <= distance; z++) {for (int x = -distance; x <= distance; x++) {if (!client.level.getChunkSource().hasChunk(center.x + x, center.z + z)) {return false;}}}
             return true;
         }
     }

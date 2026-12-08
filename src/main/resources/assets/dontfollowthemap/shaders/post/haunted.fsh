@@ -1,7 +1,6 @@
 #version 330
-#extension GL_ARB_separate_shader_objects : require
 
-#include <minecraft:globals.glsl>
+#moj_import <minecraft:globals.glsl>
 
 // Herobrine is near: the picture turns into an old, worn film that glitches now and then.
 
@@ -9,7 +8,7 @@ uniform sampler2D InSampler;
 // one pixel: how strongly Herobrine is felt right now (client/HauntedScreen), fading in and out
 uniform sampler2D StrengthSampler;
 
-layout(location = 0) in vec2 texCoord;
+in vec2 texCoord;
 
 layout(std140) uniform SamplerInfo {
     vec2 OutSize;
@@ -20,7 +19,7 @@ layout(std140) uniform HauntedConfig {
     float Strength;
 };
 
-layout(location = 0) out vec4 fragColor;
+out vec4 fragColor;
 
 // hashes without sine: steady on every GPU, whatever their input
 float hash(float p) {

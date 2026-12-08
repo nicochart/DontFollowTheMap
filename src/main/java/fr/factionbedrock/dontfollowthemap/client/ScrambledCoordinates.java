@@ -56,7 +56,7 @@ public class ScrambledCoordinates
             else if (line.startsWith("Block:")) {scrambled.add(String.format(Locale.ROOT, "Block: %d %d %d", blockX, blockY, blockZ));}
             else if (line.startsWith("Chunk:"))
             {
-                scrambled.add(String.format(Locale.ROOT, "Chunk: %d %d %d [%d %d in r.%d.%d.mca]", chunk.x(), SectionPos.blockToSectionCoord(blockY), chunk.z(),
+                scrambled.add(String.format(Locale.ROOT, "Chunk: %d %d %d [%d %d in r.%d.%d.mca]", chunk.x, SectionPos.blockToSectionCoord(blockY), chunk.z,
                         chunk.getRegionLocalX(), chunk.getRegionLocalZ(), chunk.getRegionX(), chunk.getRegionZ()));
             }
             else {scrambled.add(line);}
