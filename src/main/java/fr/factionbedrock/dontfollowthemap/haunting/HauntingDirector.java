@@ -8,6 +8,7 @@ import fr.factionbedrock.dontfollowthemap.entity.UnseenEntity;
 import fr.factionbedrock.dontfollowthemap.entity.possessed.PossessableAnimals;
 import fr.factionbedrock.dontfollowthemap.entity.possessed.PossessedAnimal;
 import fr.factionbedrock.dontfollowthemap.item.SealMaps;
+import fr.factionbedrock.dontfollowthemap.mixin.LivingEntityMixin;
 import fr.factionbedrock.dontfollowthemap.registry.DFTMAttachments;
 import fr.factionbedrock.dontfollowthemap.registry.DFTMSounds;
 import fr.factionbedrock.dontfollowthemap.util.DFTMAdvancements;
@@ -132,10 +133,10 @@ public class HauntingDirector
     /** The whispers have their own clock: there is always one within the stage's delay (twice as long by day), whatever else happens. */
     public static void updateWhispers(ServerPlayer player, HauntingData data, int stage, long now)
     {
-        if (data.nextWhisperTime == 0L) {data.nextWhisperTime = now + whisperDelay(stage, player.level().isBrightOutside(), player.getRandom());}
+        if (data.nextWhisperTime == 0L) {data.nextWhisperTime = now + whisperDelay(stage, player.level().isDay(), player.getRandom());}
         if (now < data.nextWhisperTime) {return;}
         HauntEvents.whisper(player);
-        data.nextWhisperTime = now + whisperDelay(stage, player.level().isBrightOutside(), player.getRandom());
+        data.nextWhisperTime = now + whisperDelay(stage, player.level().isDay(), player.getRandom());
     }
 
     /** Ticks before the next scheduled event: 5 to 10 minutes when watched, 3 to 7 when haunted, 2 to 5 when hunted. */
@@ -238,7 +239,7 @@ public class HauntingDirector
     private static void onDeath(LivingEntity entity, net.minecraft.world.damagesource.DamageSource source)
     {
         //the player it is credited to, as for its drops: burnt or fallen to death after their blow, it is theirs too
-        ServerPlayer player = source.getEntity() instanceof ServerPlayer killer ? killer : entity.getLastHurtByPlayerMemoryTime() > 0 && entity.getLastHurtByPlayer() instanceof ServerPlayer hurter ? hurter : null;
+        ServerPlayer player = source.getEntity() instanceof ServerPlayer killer ? killer : ((LivingEntityMixin) entity).dontfollowthemap$getLastHurtByPlayerMemoryTime() > 0 && ((LivingEntityMixin) entity).dontfollowthemap$getLastHurtByPlayer() instanceof ServerPlayer hurter ? hurter : null;
         if (player == null || player.level() != entity.level() || entity instanceof Player || entity instanceof HerobrineApparitionEntity || entity instanceof HerobrineEntity || entity instanceof UnseenEntity || entity instanceof ImitatorEntity) {return;}
         long now = now(player.level().getServer());
         //an animal he had taken over: he is there, always (whatever the cooldown, and their stage: it may come from an egg or the command)
@@ -261,7 +262,7 @@ public class HauntingDirector
     private static Vec3 onWakeUp(ServerPlayer player, BlockPos bedPos, Vec3 wakeUpPos)
     {
         //only after a full night: not when leaving the bed, nor when woken up by a monster (or by Herobrine himself)
-        if (!player.isSleepingLongEnough() || !player.level().isBrightOutside() || !canBeHaunted(player)) {return wakeUpPos;}
+        if (!player.isSleepingLongEnough() || !player.level().isDay() || !canBeHaunted(player)) {return wakeUpPos;}
         HauntingData data = HauntingData.get(player);
         long now = now(player.level().getServer());
         if (data.stage(now) >= HauntingData.HAUNTED && isMapDue(player, data, now))
@@ -270,7 +271,7 @@ public class HauntingDirector
             return wakeUpPos;
         }
         if (!rolls(player, Reaction.GRAVE, now, false)) {return wakeUpPos;}
-        BlockPos grave = GraveDigger.dig(player.level(), bedPos, player);
+        BlockPos grave = GraveDigger.dig(player.serverLevel(), bedPos, player);
         if (grave == null) {return wakeUpPos;}
         data.startCooldown(Reaction.GRAVE, now);
         DelayedTasks.schedule(player, 2, () ->

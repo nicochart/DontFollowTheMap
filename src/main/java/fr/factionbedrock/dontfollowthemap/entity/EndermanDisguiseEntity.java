@@ -17,6 +17,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -64,7 +65,7 @@ public class EndermanDisguiseEntity extends EnderMan
         enderman.targetId = target.getUUID();
         enderman.tnt = tnt.immutable();
         enderman.setCarriedBlock(Blocks.TNT.defaultBlockState());
-        enderman.snapTo(feet.x, feet.y, feet.z, 0.0F, 0.0F);
+        enderman.moveTo(feet.x, feet.y, feet.z, 0.0F, 0.0F);
         Facing.turn(enderman, target.getEyePosition());
         level.addFreshEntity(enderman);
         level.playSound(null, feet.x, feet.y, feet.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.HOSTILE, 1.0F, 1.0F);
@@ -85,8 +86,9 @@ public class EndermanDisguiseEntity extends EnderMan
     @Override protected void registerGoals() {}
 
     //nor its daylight teleports
-    @Override protected void customServerAiStep(ServerLevel level)
+    @Override protected void customServerAiStep()
     {
+        ServerLevel level = (ServerLevel) this.level();
         ServerPlayer target = Players.inLevel(level, this.targetId);
         if (target == null || !Players.isInTheGame(target) || this.distanceToSqr(target) > 48.0D * 48.0D || this.tnt == null)
         {
@@ -128,7 +130,7 @@ public class EndermanDisguiseEntity extends EnderMan
     @Nullable private PrimedTnt findLitTnt(ServerLevel level)
     {
         List<PrimedTnt> lit = level.getEntitiesOfClass(PrimedTnt.class, new AABB(this.tnt).inflate(1.0D));
-        return lit.isEmpty() ? null : lit.getFirst();
+        return lit.isEmpty() ? null : lit.get(0);
     }
 
     /** Gone the way an enderman goes (with its TNT, if it still has it). */
@@ -139,11 +141,11 @@ public class EndermanDisguiseEntity extends EnderMan
         this.discard();
     }
 
-    @Override public boolean hurtServer(ServerLevel level, DamageSource source, float damage)
+    @Override public boolean hurt(DamageSource source, float damage)
     {
-        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {return super.hurtServer(level, source, damage);}
+        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {return super.hurt(source, damage);}
         //hit by a player (or their arrow): Herobrine drops his disguise and comes for them; nothing else hurts it
-        if (source.getEntity() instanceof ServerPlayer player && Players.isInTheGame(player)) {HerobrineApparitionEntity.replace(level, this, player);}
+        if (this.level() instanceof ServerLevel level && source.getEntity() instanceof ServerPlayer player && Players.isInTheGame(player)) {HerobrineApparitionEntity.replace(level, this, player);}
         return false;
     }
 
@@ -152,6 +154,6 @@ public class EndermanDisguiseEntity extends EnderMan
     @Override public void push(Entity entity) {}
     @Override protected void doPush(Entity entity) {}
     @Override public boolean removeWhenFarAway(double distSqr) {return false;}
-    @Override public boolean canBeLeashed() {return false;}
-    @Override protected boolean shouldDropLoot(ServerLevel level) {return false;}
+    @Override public boolean canBeLeashed(Player player) {return false;}
+    @Override protected boolean shouldDropLoot() {return false;}
 }

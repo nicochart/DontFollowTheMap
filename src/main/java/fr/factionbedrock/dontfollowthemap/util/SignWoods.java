@@ -24,11 +24,11 @@ public class SignWoods
     public static final Wood OAK = new Wood(Blocks.OAK_SIGN, Blocks.OAK_WALL_SIGN), SPRUCE = new Wood(Blocks.SPRUCE_SIGN, Blocks.SPRUCE_WALL_SIGN),
             BIRCH = new Wood(Blocks.BIRCH_SIGN, Blocks.BIRCH_WALL_SIGN), JUNGLE = new Wood(Blocks.JUNGLE_SIGN, Blocks.JUNGLE_WALL_SIGN),
             ACACIA = new Wood(Blocks.ACACIA_SIGN, Blocks.ACACIA_WALL_SIGN), DARK_OAK = new Wood(Blocks.DARK_OAK_SIGN, Blocks.DARK_OAK_WALL_SIGN),
-            PALE_OAK = new Wood(Blocks.PALE_OAK_SIGN, Blocks.PALE_OAK_WALL_SIGN), MANGROVE = new Wood(Blocks.MANGROVE_SIGN, Blocks.MANGROVE_WALL_SIGN),
+            MANGROVE = new Wood(Blocks.MANGROVE_SIGN, Blocks.MANGROVE_WALL_SIGN),
             CHERRY = new Wood(Blocks.CHERRY_SIGN, Blocks.CHERRY_WALL_SIGN), BAMBOO = new Wood(Blocks.BAMBOO_SIGN, Blocks.BAMBOO_WALL_SIGN),
             CRIMSON = new Wood(Blocks.CRIMSON_SIGN, Blocks.CRIMSON_WALL_SIGN), WARPED = new Wood(Blocks.WARPED_SIGN, Blocks.WARPED_WALL_SIGN);
     /** The woods a player may have brought from anywhere in the Overworld. */
-    private static final List<Wood> OVERWORLD_WOODS = List.of(OAK, SPRUCE, BIRCH, JUNGLE, ACACIA, DARK_OAK, PALE_OAK, MANGROVE, CHERRY, BAMBOO);
+    private static final List<Wood> OVERWORLD_WOODS = List.of(OAK, SPRUCE, BIRCH, JUNGLE, ACACIA, DARK_OAK, MANGROVE, CHERRY, BAMBOO);
 
     /** A sign of the local wood, or once in five times of any wood of the Overworld. */
     public static Block localSign(ServerLevel level, BlockPos pos, RandomSource random, boolean onWall)
@@ -42,7 +42,6 @@ public class SignWoods
     {
         if (biome.is(Biomes.CHERRY_GROVE)) {return CHERRY;}
         if (biome.is(Biomes.MANGROVE_SWAMP)) {return MANGROVE;}
-        if (biome.is(Biomes.PALE_GARDEN)) {return PALE_OAK;}
         if (biome.is(Biomes.DARK_FOREST)) {return DARK_OAK;}
         if (biome.is(Biomes.BAMBOO_JUNGLE)) {return random.nextBoolean() ? BAMBOO : JUNGLE;}
         if (biome.is(BiomeTags.IS_JUNGLE)) {return JUNGLE;}

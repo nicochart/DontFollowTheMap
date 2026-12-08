@@ -5,10 +5,9 @@ import fr.factionbedrock.dontfollowthemap.registry.DFTMBlocks;
 import fr.factionbedrock.dontfollowthemap.registry.DFTMStructures;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
@@ -25,7 +24,6 @@ import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
-import net.minecraft.world.level.storage.loot.LootTable;
 
 import java.util.List;
 
@@ -37,7 +35,7 @@ import java.util.List;
 public class SealPiece extends StructurePiece
 {
     public static final int SIZE = 13, HEIGHT = 8, CENTER = SIZE / 2;
-    public static final ResourceKey<LootTable> CHEST_LOOT = ResourceKey.create(Registries.LOOT_TABLE, DontFollowTheMap.id("chests/seal_shrine"));
+    public static final ResourceLocation CHEST_LOOT = DontFollowTheMap.id("chests/seal_shrine");
 
     public SealPiece(int west, int floorY, int north, Direction direction)
     {
@@ -104,8 +102,8 @@ public class SealPiece extends StructurePiece
 
         //the seal, chained in the four directions to anchors holding a candle
         this.placeBlock(level, DFTMBlocks.SEAL.defaultBlockState(), CENTER, 1, CENTER, chunkBB);
-        BlockState chainX = Blocks.IRON_CHAIN.defaultBlockState().setValue(ChainBlock.AXIS, Direction.Axis.X);
-        BlockState chainZ = Blocks.IRON_CHAIN.defaultBlockState().setValue(ChainBlock.AXIS, Direction.Axis.Z);
+        BlockState chainX = Blocks.CHAIN.defaultBlockState().setValue(ChainBlock.AXIS, Direction.Axis.X);
+        BlockState chainZ = Blocks.CHAIN.defaultBlockState().setValue(ChainBlock.AXIS, Direction.Axis.Z);
         BlockState anchorCandle = Blocks.WHITE_CANDLE.defaultBlockState().setValue(CandleBlock.LIT, true);
         for (int offset = 1; offset <= 3; offset++)
         {
@@ -135,7 +133,7 @@ public class SealPiece extends StructurePiece
         BlockPos signPos = this.getWorldPos(CENTER, 1, SIZE - 1);
         if (chunkBB.isInside(signPos) && level.getBlockEntity(signPos) instanceof SignBlockEntity sign)
         {
-            SignWriter.write(sign, level.registryAccess(), SignWriter.centered(List.of(Component.translatable("sign.dontfollowthemap.shrine.1"), Component.translatable("sign.dontfollowthemap.shrine.2"))), false);
+            SignWriter.write(sign, SignWriter.centered(List.of(Component.translatable("sign.dontfollowthemap.shrine.1"), Component.translatable("sign.dontfollowthemap.shrine.2"))), false);
         }
     }
 }

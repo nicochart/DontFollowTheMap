@@ -9,6 +9,8 @@ import fr.factionbedrock.dontfollowthemap.util.DFTMAdvancements;
 import fr.factionbedrock.dontfollowthemap.util.Facing;
 import fr.factionbedrock.dontfollowthemap.util.HauntEffects;
 import fr.factionbedrock.dontfollowthemap.util.Players;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -20,7 +22,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
-import net.minecraft.util.Util;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -39,7 +40,6 @@ import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -50,7 +50,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -113,7 +112,7 @@ public class HerobrineApparitionEntity extends PathfinderMob
     /** How long he stays once the top block of his wall is dug. */
     public static final int REVEAL_TICKS = 20;
     /** Crouching like a player: his face is as high as the top block of a 2 high tunnel. */
-    private static final EntityDimensions CROUCHING_DIMENSIONS = EntityDimensions.scalable(0.6F, 1.5F).withEyeHeight(1.27F);
+    private static final EntityDimensions CROUCHING_DIMENSIONS = EntityDimensions.scalable(0.6F, 1.5F);
     /** The network id of the player it watches from afar or stalks, -1 if none: their client thickens its fog meanwhile (client/HerobrineFog). */
     private static final EntityDataAccessor<Integer> DATA_FOGGED_PLAYER = SynchedEntityData.defineId(HerobrineApparitionEntity.class, EntityDataSerializers.INT);
     /** Whether it is one that stays and watches: each client plays Herobrine's ambience if its player is close to it or looks at it. */
@@ -169,7 +168,7 @@ public class HerobrineApparitionEntity extends PathfinderMob
         if (mode == Mode.LURK) {apparition.setPose(Pose.CROUCHING);}
         apparition.targetId = target.getUUID();
         apparition.lifetime = lifetime;
-        apparition.snapTo(pos.x, pos.y, pos.z, 0.0F, 0.0F);
+        apparition.moveTo(pos.x, pos.y, pos.z, 0.0F, 0.0F);
         apparition.faceTowards(target);
         level.addFreshEntity(apparition);
         return apparition;
@@ -208,11 +207,11 @@ public class HerobrineApparitionEntity extends PathfinderMob
         return apparition;
     }
 
-    @Override protected void defineSynchedData(SynchedEntityData.Builder builder)
+    @Override protected void defineSynchedData()
     {
-        super.defineSynchedData(builder);
-        builder.define(DATA_FOGGED_PLAYER, -1);
-        builder.define(DATA_WATCHING, false);
+        super.defineSynchedData();
+        this.entityData.define(DATA_FOGGED_PLAYER, -1);
+        this.entityData.define(DATA_WATCHING, false);
     }
 
     public void setLeavesMap(boolean leavesMap) {this.leavesMap = leavesMap;}
@@ -243,7 +242,9 @@ public class HerobrineApparitionEntity extends PathfinderMob
     /** LURK: the top block of his wall was dug, he is showing himself. */
     public boolean isRevealed() {return this.revealed;}
 
-    @Override protected EntityDimensions getDefaultDimensions(Pose pose) {return pose == Pose.CROUCHING ? CROUCHING_DIMENSIONS : super.getDefaultDimensions(pose);}
+    @Override public EntityDimensions getDimensions(Pose pose) {return pose == Pose.CROUCHING ? CROUCHING_DIMENSIONS : super.getDimensions(pose);}
+    //a player's eyes, crouching or not (1.20.1 has no eye height in the dimensions)
+    @Override protected float getStandingEyeHeight(Pose pose, EntityDimensions dimensions) {return pose == Pose.CROUCHING ? 1.27F : 1.62F;}
 
     @Nullable public ServerPlayer getTargetPlayer() {return this.level() instanceof ServerLevel level ? Players.inLevel(level, this.targetId) : null;}
 
@@ -305,7 +306,7 @@ public class HerobrineApparitionEntity extends PathfinderMob
         if (Players.isShieldedFrom(target, this)) {this.blinkRightBehind(level, target);}
         this.swing(InteractionHand.MAIN_HAND);
         DamageSource source = this.damageSources().mobAttack(this);
-        if (target.hurtServer(level, source, damage))
+        if (target.hurt(source, damage))
         {
             if (extraKnockback > 0.0D) {target.knockback(extraKnockback, this.getX() - target.getX(), this.getZ() - target.getZ());}
             if (effect != null) {target.addEffect(effect, this);}
@@ -355,7 +356,7 @@ public class HerobrineApparitionEntity extends PathfinderMob
             //a raised shield: it is behind them at once
             if (Players.isShieldedFrom(target, this)) {this.blinkRightBehind(level, target);}
             this.swing(InteractionHand.MAIN_HAND);
-            if (target.hurtServer(level, this.damageSources().mobAttack(this), STALK_DAMAGE)) {target.addEffect(new MobEffectInstance(MobEffects.DARKNESS, STALK_DARKNESS_TICKS), this);}
+            if (target.hurt(this.damageSources().mobAttack(this), STALK_DAMAGE)) {target.addEffect(new MobEffectInstance(MobEffects.DARKNESS, STALK_DARKNESS_TICKS), this);}
             this.blinkTicks = BLINK_AFTER_BLOW_TICKS;
         }
         else if (this.tickCount % 20 == 0) {this.keepUp(level, target, escape, distance);}
@@ -489,7 +490,7 @@ public class HerobrineApparitionEntity extends PathfinderMob
         BlockPos center = target.blockPosition();
         for (int distance = SHUT_OUT_MIN; distance <= SHUT_OUT_MAX; distance++)
         {
-            List<BlockPos> ring = new ArrayList<>();
+            ObjectArrayList<BlockPos> ring = new ObjectArrayList<>();
             for (int dx = -distance; dx <= distance; dx++)
             {
                 for (int dz = -distance; dz <= distance; dz++) {if (Math.max(Math.abs(dx), Math.abs(dz)) == distance) {ring.add(center.offset(dx, 0, dz));}}
@@ -601,9 +602,10 @@ public class HerobrineApparitionEntity extends PathfinderMob
         this.discard();
     }
 
-    @Override public boolean hurtServer(ServerLevel level, DamageSource source, float damage)
+    @Override public boolean hurt(DamageSource source, float damage)
     {
-        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {return super.hurtServer(level, source, damage);}
+        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {return super.hurt(source, damage);}
+        if (!(this.level() instanceof ServerLevel level)) {return false;}
         if (this.mode == Mode.STALK) {this.takeBlow(level, source);}
         else if (this.mode == Mode.SHADE || source.getEntity() instanceof Player) {this.vanish(level, true, source.getEntity() instanceof ServerPlayer player ? player : null);}
         return false;
@@ -639,13 +641,13 @@ public class HerobrineApparitionEntity extends PathfinderMob
     @Override public void makeStuckInBlock(BlockState state, Vec3 speedMultiplier) {if (!state.is(Blocks.COBWEB)) {super.makeStuckInBlock(state, speedMultiplier);}}
     @Override public boolean isPushable() {return false;}
     //nor explosions (he stands by the TNT he lights) nor currents move it
-    @Override public boolean ignoreExplosion(Explosion explosion) {return true;}
+    @Override public boolean ignoreExplosion() {return true;}
     @Override public boolean isPushedByFluid() {return false;}
     @Override public void push(Entity entity) {}
     @Override protected void doPush(Entity entity) {}
     @Override public boolean removeWhenFarAway(double distSqr) {return false;}
-    @Override public boolean canBeLeashed() {return false;}
+    @Override public boolean canBeLeashed(Player player) {return false;}
     @Override public boolean shouldShowName() {return false;}
-    @Override protected boolean shouldDropLoot(ServerLevel level) {return false;}
+    @Override protected boolean shouldDropLoot() {return false;}
     @Override public boolean canBeAffected(MobEffectInstance effect) {return false;}
 }

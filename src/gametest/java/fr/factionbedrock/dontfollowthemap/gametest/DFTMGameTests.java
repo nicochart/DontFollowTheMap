@@ -15,6 +15,9 @@ import fr.factionbedrock.dontfollowthemap.entity.UnseenEntity;
 import fr.factionbedrock.dontfollowthemap.entity.possessed.PossessableAnimals;
 import fr.factionbedrock.dontfollowthemap.entity.possessed.PossessedAnimal;
 import fr.factionbedrock.dontfollowthemap.entity.possessed.Possession;
+import fr.factionbedrock.dontfollowthemap.gametest.mixin.GameTestHelperMixin;
+import fr.factionbedrock.dontfollowthemap.gametest.mixin.LivingEntityMixin;
+import fr.factionbedrock.dontfollowthemap.gametest.mixin.ServerPlayerMixin;
 import fr.factionbedrock.dontfollowthemap.haunting.GraveDigger;
 import fr.factionbedrock.dontfollowthemap.haunting.HauntEvents;
 import fr.factionbedrock.dontfollowthemap.haunting.HauntSpots;
@@ -36,34 +39,32 @@ import fr.factionbedrock.dontfollowthemap.util.SignWoods;
 import fr.factionbedrock.dontfollowthemap.world.SealPiece;
 import fr.factionbedrock.dontfollowthemap.world.SealShrines;
 import io.netty.channel.embedded.EmbeddedChannel;
-import net.fabricmc.fabric.api.gametest.v1.GameTest;
-import net.minecraft.advancements.AdvancementHolder;
+import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.minecraft.advancements.Advancement;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.GlobalPos;
-import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.core.component.DataComponentType;
-import net.minecraft.core.component.DataComponents;
+import net.minecraft.gametest.framework.AfterBatch;
+import net.minecraft.gametest.framework.BeforeBatch;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestInfo;
 import net.minecraft.gametest.framework.GameTestSequence;
+import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
-import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
@@ -71,17 +72,14 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.entity.animal.chicken.Chicken;
-import net.minecraft.world.entity.animal.chicken.ChickenVariants;
-import net.minecraft.world.entity.animal.cow.Cow;
-import net.minecraft.world.entity.animal.cow.CowVariants;
-import net.minecraft.world.entity.animal.golem.IronGolem;
-import net.minecraft.world.entity.animal.pig.Pig;
-import net.minecraft.world.entity.animal.pig.PigVariants;
-import net.minecraft.world.entity.animal.sheep.Sheep;
+import net.minecraft.world.entity.animal.Chicken;
+import net.minecraft.world.entity.animal.Cow;
+import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.animal.Pig;
+import net.minecraft.world.entity.animal.Sheep;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
@@ -89,7 +87,7 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.BlocksAttacks;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
@@ -105,18 +103,19 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.WallSignBlock;
 import net.minecraft.world.level.block.WallTorchBlock;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
-import net.minecraft.world.level.block.entity.TestInstanceBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
-import net.minecraft.world.level.storage.LevelData;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 import org.jetbrains.annotations.Nullable;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -131,24 +130,73 @@ import java.util.stream.Collectors;
 public class DFTMGameTests
 {
     /**
-     * Tests with players in survival run on their own (data/dontfollowthemap/test_environment): the Herobrine of any other test would fight them.
+     * Tests with players in survival run on their own (a batch each environment: see GameTest): the Herobrine of any other test would fight them.
      * The ones where Herobrine fights survival players each run alone: he would draw the players of the other ones into his fight.
      * SURVIVAL_STILL: survival players, and no random ticks (lava sets nothing on fire, its light melts no snow).
-     * SURVIVAL_NO_TNT: survival players, and the tnt_explodes game rule off.
      */
     private static final String SURVIVAL_PLAYERS = "dontfollowthemap:survival_players", HEROBRINE_FIGHT = "dontfollowthemap:herobrine_fight",
             HEROBRINE_SHIELD = "dontfollowthemap:herobrine_shield", HEROBRINE_WALLS = "dontfollowthemap:herobrine_walls",
-            SURVIVAL_STILL = "dontfollowthemap:survival_no_random_ticks", SURVIVAL_NO_TNT = "dontfollowthemap:survival_no_tnt";
-    /**
-     * The padding of each of these tests (Padding; 1 without it, as with 26.3's @GameTest), by test instance:
-     * Fabric names a test after its class and its method (dontfollowthemap-gametest:dftmgame_tests_ and the method in snake case).
-     */
-    private static final Map<Identifier, Integer> PADDINGS = Arrays.stream(DFTMGameTests.class.getDeclaredMethods()).filter(method -> method.isAnnotationPresent(GameTest.class)).collect(Collectors.toMap(
-            method -> Identifier.fromNamespaceAndPath("dontfollowthemap-gametest", (DFTMGameTests.class.getSimpleName() + "_" + method.getName()).replaceAll("([a-z])([A-Z])", "$1_$2").toLowerCase(Locale.ROOT)),
-            method -> method.isAnnotationPresent(Padding.class) ? method.getAnnotation(Padding.class).value() : 1));
+            SURVIVAL_STILL = "dontfollowthemap:survival_no_random_ticks";
+    /** The padding of each of these tests (Padding; 1 without it, as with 26.3's @GameTest), by test name. */
+    private static final Map<String, Integer> PADDINGS = Arrays.stream(DFTMGameTests.class.getDeclaredMethods()).filter(method -> method.isAnnotationPresent(GameTest.class))
+            .collect(Collectors.toMap(DFTMGameTests::testName, method -> method.isAnnotationPresent(Padding.class) ? method.getAnnotation(Padding.class).value() : 1));
 
-    /** The padding of a test (gametest/mixin): none for the tests that are not these ones (vanilla's always_pass), as in 26.3. */
-    public static int padding(TestInstanceBlockEntity test) {return test.test().map(key -> PADDINGS.getOrDefault(key.identifier(), 0)).orElse(0);}
+    /** The padding of a test (gametest/mixin): none for the tests that are not these ones, as in 26.3. */
+    public static int padding(GameTestInfo test) {return PADDINGS.getOrDefault(test.getTestName(), 0);}
+
+    /** A test is named after its class and its method, as Fabric names those of 1.20.1. */
+    private static String testName(Method method) {return (DFTMGameTests.class.getSimpleName() + "." + method.getName()).toLowerCase(Locale.ROOT);}
+
+    /** The methods marked with GameTest, as 1.20.1 runs tests: one batch per environment, each test in the empty 8x8x8 structure, set up as 1.21.11 sets one up. */
+    @GameTestGenerator
+    public Collection<TestFunction> tests()
+    {
+        return Arrays.stream(DFTMGameTests.class.getDeclaredMethods()).filter(method -> method.isAnnotationPresent(GameTest.class)).map(method ->
+        {
+            GameTest test = method.getAnnotation(GameTest.class);
+            String name = testName(method);
+            return new TestFunction(test.environment(), name, FabricGameTest.EMPTY_STRUCTURE, test.maxTicks(), 0L, true, helper ->
+            {
+                setUp(helper, PADDINGS.get(name), test.skyAccess());
+                this.run(method, helper);
+            });
+        }).toList();
+    }
+
+    /**
+     * As 1.21.11 sets up a test (TestInstanceBlockEntity): its room, padding included, emptied of blocks and of all but players,
+     * and its 8x8x8 area walled in barriers, on a barrier floor, with a barrier roof unless it has sky access.
+     */
+    private static void setUp(GameTestHelper helper, int padding, boolean skyAccess)
+    {
+        ServerLevel level = helper.getLevel();
+        AABB area = bounds(helper);
+        BlockPos min = BlockPos.containing(area.minX, area.minY, area.minZ), max = BlockPos.containing(area.maxX, area.maxY, area.maxZ);
+        for (BlockPos pos : BlockPos.betweenClosed(min.offset(-padding, -padding, -padding), max.offset(padding - 1, padding - 1, padding - 1))) {level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);}
+        level.getEntities((Entity) null, area.inflate(padding), entity -> !(entity instanceof Player)).forEach(Entity::discard);
+        BlockPos corner = min.offset(-1, -1, -1);
+        for (BlockPos pos : BlockPos.betweenClosed(corner, max))
+        {
+            boolean side = pos.getX() == corner.getX() || pos.getX() == max.getX() || pos.getZ() == corner.getZ() || pos.getZ() == max.getZ() || pos.getY() == corner.getY();
+            if (side || !skyAccess && pos.getY() == max.getY()) {level.setBlockAndUpdate(pos, Blocks.BARRIER.defaultBlockState());}
+        }
+    }
+
+    /** Runs a test method: what it throws fails the test. */
+    private void run(Method method, GameTestHelper helper)
+    {
+        try {method.invoke(this, helper);}
+        catch (InvocationTargetException e) {throw e.getCause() instanceof RuntimeException failure ? failure : new RuntimeException(e.getCause());}
+        catch (IllegalAccessException e) {throw new IllegalStateException(e);}
+    }
+
+    /** SURVIVAL_STILL's game rule, as its environment sets it in 1.21.11, while its tests run. */
+    @BeforeBatch(batch = SURVIVAL_STILL)
+    public void stopRandomTicks(ServerLevel level) {level.getGameRules().getRule(GameRules.RULE_RANDOMTICKING).set(0, level.getServer());}
+
+    //back to the game's own
+    @AfterBatch(batch = SURVIVAL_STILL)
+    public void restartRandomTicks(ServerLevel level) {level.getGameRules().getRule(GameRules.RULE_RANDOMTICKING).set(3, level.getServer());}
 
     //progression and saving
     @GameTest
@@ -167,8 +215,8 @@ public class DFTMGameTests
         helper.assertTrue(data.stolen.get(0).getCount() == 1, "Items taken back must be removed from the stolen ones");
 
         RegistryOps<Tag> ops = RegistryOps.create(NbtOps.INSTANCE, helper.getLevel().registryAccess());
-        Tag saved = HauntingData.CODEC.encodeStart(ops, data).getOrThrow();
-        HauntingData loaded = HauntingData.CODEC.parse(ops, saved).getOrThrow();
+        Tag saved = HauntingData.CODEC.encodeStart(ops, data).result().orElseThrow();
+        HauntingData loaded = HauntingData.CODEC.parse(ops, saved).result().orElseThrow();
         helper.assertTrue(loaded.hauntTicks == data.hauntTicks && loaded.mapDeliveredAt == 1234L && loaded.stolen.size() == 1 && loaded.stolen.get(0).is(Items.DIAMOND), "Haunting data must survive a save");
         helper.assertTrue(loaded.isOnCooldown(Reaction.GRAVE, 1001L) && !loaded.isOnCooldown(Reaction.GRAVE, 1000L + Reaction.GRAVE.cooldown()) && !loaded.isOnCooldown(Reaction.THEFT, 1001L),
                 "When each reaction last happened must survive a save, and its cooldown end in time");
@@ -231,7 +279,7 @@ public class DFTMGameTests
         stalker.setFogging(player);
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(player.getHealth() < player.getMaxHealth() && player.hasEffect(MobEffects.DARKNESS), "Creeping up on the player while their back is turned, it must strike them, with the darkness"))
-                .thenExecute(() -> player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 60, 4)))
+                .thenExecute(() -> player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 20 * 60, 4)))
                 .thenWaitUntil(() -> helper.assertTrue(stalker.distanceTo(player) > 5.0D && HauntSpots.isHiddenFrom(player, stalker.getEyePosition()),"Once it struck, it must be gone behind them"))
                 .thenExecute(() -> blowAndCheck(helper, stalker, player, 1))
                 .thenIdle(12)
@@ -239,7 +287,7 @@ public class DFTMGameTests
                 .thenIdle(12)
                 .thenExecute(() ->
                 {
-                    stalker.hurtServer(level, level.damageSources().playerAttack(player), 5.0F);
+                    stalker.hurt(level.damageSources().playerAttack(player), 5.0F);
                     helper.assertTrue(stalker.isRemoved(), "Only the third blow must make it go away");
                     removePlayer(player);
                 })
@@ -248,7 +296,7 @@ public class DFTMGameTests
 
     private static void blowAndCheck(GameTestHelper helper, HerobrineApparitionEntity stalker, ServerPlayer player, int hits)
     {
-        stalker.hurtServer(helper.getLevel(), helper.getLevel().damageSources().playerAttack(player), 5.0F);
+        stalker.hurt(helper.getLevel().damageSources().playerAttack(player), 5.0F);
         helper.assertTrue(stalker.isAlive() && stalker.getHits() == hits, "Blow " + hits + " must send it away for a moment, not for good");
     }
 
@@ -436,13 +484,13 @@ public class DFTMGameTests
     public void signsAreMadeOfTheLocalWood(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
-        Registry<Biome> biomes = level.registryAccess().lookupOrThrow(Registries.BIOME);
+        Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
         RandomSource random = RandomSource.create(1L);
         Map<ResourceKey<Biome>, SignWoods.Wood> woods = Map.ofEntries(Map.entry(Biomes.TAIGA, SignWoods.SPRUCE), Map.entry(Biomes.SNOWY_PLAINS, SignWoods.SPRUCE),
                 Map.entry(Biomes.CHERRY_GROVE, SignWoods.CHERRY), Map.entry(Biomes.SAVANNA, SignWoods.ACACIA), Map.entry(Biomes.JUNGLE, SignWoods.JUNGLE),
-                Map.entry(Biomes.DARK_FOREST, SignWoods.DARK_OAK), Map.entry(Biomes.PALE_GARDEN, SignWoods.PALE_OAK), Map.entry(Biomes.MANGROVE_SWAMP, SignWoods.MANGROVE),
+                Map.entry(Biomes.DARK_FOREST, SignWoods.DARK_OAK), Map.entry(Biomes.MANGROVE_SWAMP, SignWoods.MANGROVE),
                 Map.entry(Biomes.BIRCH_FOREST, SignWoods.BIRCH), Map.entry(Biomes.DESERT, SignWoods.OAK));
-        woods.forEach((biome, wood) -> helper.assertTrue(SignWoods.localWood(biomes.getOrThrow(biome), random) == wood, "The signs of " + biome.identifier() + " must be made of the wood that grows there"));
+        woods.forEach((biome, wood) -> helper.assertTrue(SignWoods.localWood(biomes.getHolderOrThrow(biome), random) == wood, "The signs of " + biome.location() + " must be made of the wood that grows there"));
         //once in a while, a wood from elsewhere
         Set<Block> signs = new HashSet<>();
         for (int i = 0; i < 100; i++) {signs.add(SignWoods.localSign(level, helper.absolutePos(BlockPos.ZERO), random, false));}
@@ -457,29 +505,25 @@ public class DFTMGameTests
         possessionStaresStrikesAndLetsGo(helper, PossessableAnimals.SHEEP, sheep -> sheep.setColor(DyeColor.RED), sheep -> sheep.getColor() == DyeColor.RED);
     }
 
+    //1.20.1's cows have no variants: its name tells it apart
     @GameTest(maxTicks = 800, skyAccess = true) @Padding(16)
-    public void possessedCowKeepsItsVariantAndLetsGo(GameTestHelper helper)
+    public void possessedCowKeepsItsNameAndLetsGo(GameTestHelper helper)
     {
-        possessionStaresStrikesAndLetsGo(helper, PossessableAnimals.COW, cow -> setVariant(helper, cow, DataComponents.COW_VARIANT, CowVariants.WARM),
-                cow -> hasVariant(cow, DataComponents.COW_VARIANT, CowVariants.WARM));
+        possessionStaresStrikesAndLetsGo(helper, PossessableAnimals.COW, cow -> cow.setCustomName(Component.literal("Bessie")),
+                cow -> cow.getCustomName() != null && cow.getCustomName().getString().equals("Bessie"));
     }
 
     @GameTest(maxTicks = 800, skyAccess = true) @Padding(16)
     public void possessedPigKeepsItsSaddleAndLetsGo(GameTestHelper helper)
     {
-        possessionStaresStrikesAndLetsGo(helper, PossessableAnimals.PIG, pig ->
-        {
-            setVariant(helper, pig, DataComponents.PIG_VARIANT, PigVariants.COLD);
-            pig.setItemSlot(EquipmentSlot.SADDLE, new ItemStack(Items.SADDLE));
-        }, pig -> hasVariant(pig, DataComponents.PIG_VARIANT, PigVariants.COLD) && pig.isSaddled());
+        possessionStaresStrikesAndLetsGo(helper, PossessableAnimals.PIG, pig -> pig.equipSaddle(null), Pig::isSaddled);
     }
 
+    //1.20.1's chickens have no variants: what it carries over is the time left before its next egg
     @GameTest(maxTicks = 800, skyAccess = true) @Padding(16)
-    public void possessedChickenKeepsItsVariantAndLetsGo(GameTestHelper helper)
+    public void possessedChickenKeepsItsEggTimerAndLetsGo(GameTestHelper helper)
     {
-        //1.21.11: the chicken's variant component may hold a mere key (EitherHolder), unlike the cow's and the pig's: set and read on the chicken itself
-        possessionStaresStrikesAndLetsGo(helper, PossessableAnimals.CHICKEN, chicken -> chicken.setVariant(helper.getLevel().registryAccess().getOrThrow(ChickenVariants.WARM)),
-                chicken -> chicken.getVariant().is(ChickenVariants.WARM));
+        possessionStaresStrikesAndLetsGo(helper, PossessableAnimals.CHICKEN, chicken -> chicken.eggTime = 1000000, chicken -> chicken.eggTime > 999000);
     }
 
     @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 300, skyAccess = true) @Padding(10)
@@ -504,7 +548,7 @@ public class DFTMGameTests
                     helper.assertTrue(Math.abs(bareDamage - scaledByDifficulty(level, 14.0F)) < 0.01F, "With no armor, a bite must take 7 hearts (on normal), not " + bareDamage / 2.0F);
                     helper.assertTrue(Math.abs(armoredDamage - scaledByDifficulty(level, Possession.biteDamage(15))) < 0.01F, "In full iron, a bite must take 3 hearts (on normal), not " + armoredDamage / 2.0F);
                     possessed.forEach(Entity::discard);
-                    level.getEntitiesOfClass(Sheep.class, helper.getBounds().inflate(16.0D)).forEach(Entity::discard);
+                    level.getEntitiesOfClass(Sheep.class, bounds(helper).inflate(16.0D)).forEach(Entity::discard);
                     List.of(bare, armored).forEach(DFTMGameTests::removePlayer);
                 })
                 .thenSucceed();
@@ -593,22 +637,11 @@ public class DFTMGameTests
         helper.succeedWhen(() ->
         {
             helper.assertTrue(possessed.isRemoved(), "The possession must end");
-            List<A> released = level.getEntitiesOfClass(kind.animalClass(), helper.getBounds().inflate(24.0D), candidate -> candidate.getType() == kind.plainType() && looksTheSame.test(candidate));
+            List<A> released = level.getEntitiesOfClass(kind.animalClass(), bounds(helper).inflate(24.0D), candidate -> candidate.getType() == kind.plainType() && looksTheSame.test(candidate));
             helper.assertTrue(released.size() == 1, "The same plain " + name + " must be left, found " + released.size());
             released.forEach(Entity::discard);
             removePlayer(player);
         });
-    }
-
-    private static <T> void setVariant(GameTestHelper helper, Animal animal, DataComponentType<Holder<T>> type, ResourceKey<T> variant)
-    {
-        animal.setComponent(type, helper.getLevel().registryAccess().getOrThrow(variant));
-    }
-
-    private static <T> boolean hasVariant(Animal animal, DataComponentType<Holder<T>> type, ResourceKey<T> variant)
-    {
-        Holder<T> value = animal.get(type);
-        return value != null && value.is(variant);
     }
 
     @GameTest(maxTicks = 100, skyAccess = true) @Padding(32)
@@ -650,7 +683,7 @@ public class DFTMGameTests
                 })
                 .thenExecute(() ->
                 {
-                    helper.assertFalse(unseen.hurtServer(level, level.damageSources().playerAttack(player), 1.0F), "Nothing can touch it before it has what it came for");
+                    helper.assertFalse(unseen.hurt(level.damageSources().playerAttack(player), 1.0F), "Nothing can touch it before it has what it came for");
                     helper.assertFalse(unseen.isPickable() || unseen.canBeHitByProjectile(), "Before it runs away, blows and arrows must go right through it (it must not keep the player from mining)");
                     helper.assertTrue(level.isUnobstructed(null, Shapes.create(unseen.getBoundingBox())), "It must never keep a block from being placed");
                     helper.assertTrue(unseen.isAlive() && !unseen.isFleeing(), "With one stack out of three, it must keep following the player");
@@ -662,10 +695,10 @@ public class DFTMGameTests
                 .thenExecute(() ->
                 {
                     helper.assertTrue(unseen.isPickable(), "Running away, it can be hit");
-                    unseen.hurtServer(level, level.damageSources().playerAttack(player), 1.0F);
+                    unseen.hurt(level.damageSources().playerAttack(player), 1.0F);
                     helper.assertTrue(unseen.isRemoved(), "Caught, the thief must vanish");
                     helper.assertTrue(HauntingData.get(player).stolen.isEmpty(), "Caught, it must give back everything it took");
-                    AABB around = helper.getBounds().inflate(8.0D);
+                    AABB around = bounds(helper).inflate(8.0D);
                     for (Item item : List.of(Items.DIAMOND, Items.EMERALD, Items.GOLD_INGOT))
                     {
                         List<ItemEntity> dropped = level.getEntitiesOfClass(ItemEntity.class, around, entity -> entity.getItem().is(item));
@@ -686,7 +719,7 @@ public class DFTMGameTests
         helper.spawnItem(Items.DIAMOND, new BlockPos(4, 1, 6));
         helper.assertTrue(UnseenEntity.comeForDrops(player, helper.absolutePos(new BlockPos(4, 1, 6))), "The thief must come for fresh drops");
         //it comes from around the drops, possibly outside of the test area
-        List<UnseenEntity> thieves = helper.getLevel().getEntitiesOfClass(UnseenEntity.class, helper.getBounds().inflate(10.0D));
+        List<UnseenEntity> thieves = helper.getLevel().getEntitiesOfClass(UnseenEntity.class, bounds(helper).inflate(10.0D));
         helper.assertTrue(thieves.size() == 1, "Exactly one thief must come");
         thieves.forEach(UnseenEntity::discard);
         removePlayer(player);
@@ -755,12 +788,12 @@ public class DFTMGameTests
                 .thenExecute(() ->
                 {
                     //a blow that would kill anyone
-                    helper.assertTrue(imitator.hurtServer(level, level.damageSources().playerAttack(player), 100.0F), "The first blow must hurt it");
+                    helper.assertTrue(imitator.hurt(level.damageSources().playerAttack(player), 100.0F), "The first blow must hurt it");
                     helper.assertTrue(imitator.isAlive() && imitator.getHealth() == 1.0F, "The first blow must hurt it, without killing it");
                     helper.assertTrue(imitator.getDeltaMovement().horizontalDistanceSqr() > 0.0D, "The first blow must knock it back");
                     helper.assertTrue(imitator.isUnmasked(), "Hit, it must stop pretending");
                     helper.assertFalse(level.getBlockState(barrel).getValue(BarrelBlock.OPEN), "It must close the barrel it was using");
-                    helper.assertFalse(imitator.hurtServer(level, level.damageSources().playerAttack(player), 5.0F) || imitator.getHealth() < 1.0F, "Once hit, nothing can hurt it any more");
+                    helper.assertFalse(imitator.hurt(level.damageSources().playerAttack(player), 5.0F) || imitator.getHealth() < 1.0F, "Once hit, nothing can hurt it any more");
                 })
                 .thenWaitUntil(() ->
                 {
@@ -799,7 +832,7 @@ public class DFTMGameTests
                 .thenWaitUntil(() -> helper.assertTrue(player.getHealth() < player.getMaxHealth(), "It must attack the player with its sword"))
                 .thenExecute(() ->
                 {
-                    player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 60, 4));
+                    player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 20 * 60, 4));
                     hitAndCheck(helper, imitator, player, false, "Armed, it must take a first blow without showing its face");
                 })
                 .thenIdle(12)
@@ -818,7 +851,7 @@ public class DFTMGameTests
     private static void hitAndCheck(GameTestHelper helper, ImitatorEntity imitator, ServerPlayer player, boolean unmasked, String message)
     {
         ServerLevel level = helper.getLevel();
-        helper.assertTrue(imitator.hurtServer(level, level.damageSources().playerAttack(player), 4.0F), "The blow must hurt it");
+        helper.assertTrue(imitator.hurt(level.damageSources().playerAttack(player), 4.0F), "The blow must hurt it");
         helper.assertTrue(imitator.isUnmasked() == unmasked && imitator.isAlive(), message);
     }
 
@@ -854,13 +887,13 @@ public class DFTMGameTests
                 .thenExecute(() ->
                 {
                     helper.assertFalse(imitator.isAfter(player) || imitator.isArmed(), "Far from the player, it must still be pretending");
-                    helper.assertTrue(imitator.hurtServer(level, level.damageSources().playerAttack(player), 2.0F) && imitator.isUnmasked(), "Hit before it has its sword, it must be unmasked at once");
+                    helper.assertTrue(imitator.hurt(level.damageSources().playerAttack(player), 2.0F) && imitator.isUnmasked(), "Hit before it has its sword, it must be unmasked at once");
                 })
                 .thenWaitUntil(() -> helper.assertTrue(player.getHealth() <= player.getMaxHealth() - 5.0F, "Herobrine must come out of it and strike the player, hard"))
                 .thenExecute(() ->
                 {
                     helper.assertTrue(imitator.isRemoved(), "The imitator must be gone");
-                    helper.assertTrue(level.getEntitiesOfClass(HerobrineApparitionEntity.class, helper.getBounds().inflate(4.0D)).isEmpty(), "He must vanish once he struck");
+                    helper.assertTrue(level.getEntitiesOfClass(HerobrineApparitionEntity.class, bounds(helper).inflate(4.0D)).isEmpty(), "He must vanish once he struck");
                     removePlayer(player);
                 })
                 .thenSucceed();
@@ -965,7 +998,7 @@ public class DFTMGameTests
     public void imitatorPassesForAnotherConnectedPlayer(GameTestHelper helper)
     {
         ServerPlayer victim = player(helper, 1, 1, 1, 0.0F), near = player(helper, 2, 1, 1, 0.0F), far = player(helper, 3, 1, 1, 0.0F);
-        far.snapTo(far.getX() + 200.0D, far.getY(), far.getZ());
+        far.moveTo(far.getX() + 200.0D, far.getY(), far.getZ());
         RandomSource random = helper.getLevel().getRandom();
         helper.assertTrue(ImitatorEntity.pickImitated(victim, List.of(victim), random) == null, "Alone, the victim must get a stranger");
         helper.assertTrue(ImitatorEntity.pickImitated(victim, List.of(victim, near), random) == near, "It must pass for another player");
@@ -1250,7 +1283,7 @@ public class DFTMGameTests
         //a punching bag: it doesn't fight back and can't die, so Herobrine keeps using his powers on it
         IronGolem golem = helper.spawn(EntityType.IRON_GOLEM, new BlockPos(7, 1, 7));
         golem.setNoAi(true);
-        golem.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 60, 4));
+        golem.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 20 * 60, 4));
         herobrine.setTarget(golem);
         herobrine.setHealth(herobrine.getMaxHealth() * 0.4F);
 
@@ -1259,7 +1292,7 @@ public class DFTMGameTests
             helper.assertTrue(herobrine.isAlive(), "Herobrine must survive his fight against a punching bag");
             helper.assertTrue(herobrine.getPhase() == 2, "Herobrine must have entered his second phase, not " + herobrine.getPhase());
             helper.assertTrue(golem.isAlive() && herobrine.getTarget() == golem, "Herobrine must still be fighting");
-            herobrine.hurtServer(level, level.damageSources().genericKill(), Float.MAX_VALUE);
+            herobrine.hurt(level.damageSources().genericKill(), Float.MAX_VALUE);
             helper.assertTrue(herobrine.isDeadOrDying(), "Herobrine must die");
         });
         helper.runAfterDelay(120 + HerobrineEntity.DEATH_DURATION + 5, () ->
@@ -1285,7 +1318,7 @@ public class DFTMGameTests
         herobrine.setHealth(herobrine.getMaxHealth() * 0.2F);
         //two players in the fight (out of harm's way), the first one closer to him; one more watching in creative
         ServerPlayer first = survivalPlayer(helper, 3, 1, 1, 0.0F), second = survivalPlayer(helper, 9, 1, 9, 0.0F), creative = player(helper, 9, 1, 1, 0.0F);
-        List.of(first, second).forEach(player -> player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 60, 4)));
+        List.of(first, second).forEach(player -> player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 20 * 60, 4)));
         creative.setGameMode(GameType.CREATIVE);
         herobrine.setTarget(first);
         helper.startSequence()
@@ -1296,12 +1329,12 @@ public class DFTMGameTests
                     helper.assertFalse(creative.hasEffect(MobEffects.DARKNESS), "The darkness must spare the players in creative");
                 })
                 .thenWaitUntil(() -> helper.assertTrue(herobrine.getTarget() == second && herobrine.distanceTo(second) < 4.0D, "With two players in the fight, a blink must take him to the other one"))
-                .thenExecute(() -> second.snapTo(second.getX() + 300.0D, second.getY(), second.getZ()))
+                .thenExecute(() -> second.moveTo(second.getX() + 300.0D, second.getY(), second.getZ()))
                 .thenWaitUntil(() -> helper.assertTrue(herobrine.getTarget() == first, "When his target leaves the fight, he must turn to the one still in it"))
                 .thenExecute(() ->
                 {
                     herobrine.discard();
-                    level.getEntitiesOfClass(HerobrineApparitionEntity.class, helper.getBounds().inflate(16.0D)).forEach(HerobrineApparitionEntity::discard);
+                    level.getEntitiesOfClass(HerobrineApparitionEntity.class, bounds(helper).inflate(16.0D)).forEach(HerobrineApparitionEntity::discard);
                     List.of(first, second, creative).forEach(DFTMGameTests::removePlayer);
                 })
                 .thenSucceed();
@@ -1315,7 +1348,7 @@ public class DFTMGameTests
         long now = HauntingDirector.now(server);
         //one fought him, one was far away (both had freed him); one more comes back later, with an old save
         ServerPlayer fighter = player(helper, 1, 1, 1, 0.0F), away = player(helper, 2, 1, 1, 0.0F);
-        away.snapTo(away.getX() + 300.0D, away.getY(), away.getZ());
+        away.moveTo(away.getX() + 300.0D, away.getY(), away.getZ());
         for (ServerPlayer player : List.of(fighter, away))
         {
             HauntingData data = HauntingData.get(player);
@@ -1352,7 +1385,7 @@ public class DFTMGameTests
         removeBarriers(helper);
         List<BlockPos> cell = cell(helper, 4, 4);
         ServerPlayer player = survivalPlayer(helper, 4, 1, 4, 180.0F);
-        player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 60, 1));
+        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 20 * 60, 1));
         HerobrineApparitionEntity stalker = stalker(helper, player, 4.5D, -2.5D);
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(stalker.getMainHandItem().is(Items.DIAMOND_PICKAXE), "Walled in, the player must be mined out, a pickaxe in hand"))
@@ -1374,7 +1407,7 @@ public class DFTMGameTests
         removeBarriers(helper);
         List<BlockPos> cell = cell(helper, 4, 4);
         ServerPlayer player = survivalPlayer(helper, 4, 1, 4, 180.0F);
-        player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 60, 1));
+        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 20 * 60, 1));
         HerobrineApparitionEntity stalker = stalker(helper, player, 4.5D, -2.5D);
         //the farthest the stalker went in one tick (a blink), the health the player had left after its first blow
         Vec3[] last = {stalker.position()};
@@ -1425,7 +1458,7 @@ public class DFTMGameTests
             }
         }
         ServerPlayer player = survivalPlayer(helper, 4, 1, 3, 0.0F);
-        player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 60, 1));
+        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 20 * 60, 1));
         HerobrineApparitionEntity stalker = stalker(helper, player, 4.5D, 0.5D);
         //whether it went past a side of the room (round it)
         boolean[] wentRound = {false};
@@ -1454,7 +1487,7 @@ public class DFTMGameTests
         List<BlockPos> wall = new ArrayList<>();
         for (int x = 3; x <= 5; x++) {for (int y = 1; y <= 2; y++) {wall.add(place(helper, x, y, 3, Blocks.COBBLESTONE));}}
         ServerPlayer player = survivalPlayer(helper, 4, 1, 6, 0.0F);
-        player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 60, 1));
+        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 20 * 60, 1));
         HerobrineApparitionEntity stalker = stalker(helper, player, 4.5D, 0.5D);
         boolean[] mined = {false};
         helper.onEachTick(() -> mined[0] |= stalker.getMainHandItem().is(Items.DIAMOND_PICKAXE));
@@ -1698,7 +1731,7 @@ public class DFTMGameTests
         BlockPos snow = helper.absolutePos(new BlockPos(4, 2, 4));
         //out of reach across the moat (3 blocks)
         ServerPlayer player = survivalPlayer(helper, 4, 2, 7, 180.0F);
-        player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 60, 4));
+        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 20 * 60, 4));
         HerobrineApparitionEntity stalker = HerobrineApparitionEntity.spawn(level, helper.absoluteVec(new Vec3(4.5D, 2.0D, 0.5D)), player, HerobrineApparitionEntity.Mode.STALK, HerobrineApparitionEntity.STALK_LIFETIME);
         stalker.setFogging(player);
         boolean[] floated = {false};
@@ -1724,7 +1757,7 @@ public class DFTMGameTests
         removeBarriers(helper);
         BlockPos table = place(helper, 1, 1, 4, Blocks.CRAFTING_TABLE), top = pillar(helper, 4, 6, 8);
         ServerPlayer player = survivalPlayer(helper, 3, 1, 3, 0.0F);
-        player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 60, 4));
+        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 20 * 60, 4));
         ImitatorEntity imitator = ImitatorEntity.spawn(level, helper.absolutePos(new BlockPos(2, 1, 4)), player, List.of(table));
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(imitator.isArmed(), "With a player close, it must make itself a sword"))
@@ -1768,11 +1801,11 @@ public class DFTMGameTests
         ServerPlayer player = survivalPlayer(helper, 4, 4, 6, 180.0F);
         Animal sheep = PossessableAnimals.SHEEP.possess(helper.spawn(EntityType.SHEEP, new BlockPos(4, 1, 2)), player);
         //provoked: it charges
-        sheep.hurtServer(level, level.damageSources().playerAttack(player), 1.0F);
+        sheep.hurt(level.damageSources().playerAttack(player), 1.0F);
         helper.succeedWhen(() ->
         {
             helper.assertTrue(player.getHealth() < player.getMaxHealth(), "Up on a pillar 3 blocks high, the player must still be bitten: the animal leaps");
-            level.getEntitiesOfClass(Sheep.class, helper.getBounds().inflate(16.0D)).forEach(Entity::discard);
+            level.getEntitiesOfClass(Sheep.class, bounds(helper).inflate(16.0D)).forEach(Entity::discard);
             removePlayer(player);
         });
     }
@@ -1785,9 +1818,9 @@ public class DFTMGameTests
         removeBarriers(helper);
         pillar(helper, 4, 6, 8);
         ServerPlayer player = survivalPlayer(helper, 4, 9, 6, 180.0F);
-        player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 60, 4));
+        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 20 * 60, 4));
         Animal sheep = PossessableAnimals.SHEEP.possess(helper.spawn(EntityType.SHEEP, new BlockPos(4, 1, 2)), player);
-        sheep.hurtServer(level, level.damageSources().playerAttack(player), 1.0F);
+        sheep.hurt(level.damageSources().playerAttack(player), 1.0F);
         helper.runAfterDelay(Possession.SIEGE_MIN_TICKS - 40, () -> helper.assertTrue(sheep.isAlive(), "It must wait below the player for 20 seconds at least"));
         helper.succeedWhen(() ->
         {
@@ -1806,15 +1839,15 @@ public class DFTMGameTests
         removeBarriers(helper);
         BlockPos top = pillar(helper, 4, 6, 8);
         ServerPlayer player = survivalPlayer(helper, 4, 9, 6, 180.0F);
-        player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 60, 4));
+        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 20 * 60, 4));
         Animal sheep = PossessableAnimals.SHEEP.possess(helper.spawn(EntityType.SHEEP, new BlockPos(4, 1, 2)), player);
-        sheep.hurtServer(level, level.damageSources().playerAttack(player), 1.0F);
+        sheep.hurt(level.damageSources().playerAttack(player), 1.0F);
         //looking down at it over the edge, their middle over the ground beside the pillar (where a path from the ground would end), and hopping now and then
         helper.onEachTick(() ->
         {
             boolean hopping = helper.getTick() % 40 < 8;
-            player.snapTo(top.getX() + 0.5D, top.getY() + (hopping ? 2.0D : 1.0D), top.getZ() - 0.2D, 180.0F, 60.0F);
-            player.setOnGroundWithMovement(!hopping, Vec3.ZERO);
+            player.moveTo(top.getX() + 0.5D, top.getY() + (hopping ? 2.0D : 1.0D), top.getZ() - 0.2D, 180.0F, 60.0F);
+            player.setOnGroundWithKnownMovement(!hopping, Vec3.ZERO);
         });
         helper.runAfterDelay(Possession.SIEGE_MIN_TICKS - 40, () -> helper.assertTrue(sheep.isAlive(), "It must wait below the player for 20 seconds at least, not run away"));
         helper.succeedWhen(() ->
@@ -1833,7 +1866,7 @@ public class DFTMGameTests
         removeBarriers(helper);
         //facing the stalker, the shield up
         ServerPlayer player = survivalPlayer(helper, 4, 1, 6, 180.0F);
-        player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 60, 1));
+        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 20 * 60, 1));
         raiseShield(player);
         HerobrineApparitionEntity stalker = stalker(helper, player, 4.5D, 0.5D);
         helper.assertTrue(Players.isShieldedFrom(player, stalker), "The player's shield must stand in the stalker's way");
@@ -1887,7 +1920,7 @@ public class DFTMGameTests
         ServerPlayer player = survivalPlayer(helper, 4, 1, 6, 180.0F);
         raiseShield(player);
         Animal sheep = PossessableAnimals.SHEEP.possess(helper.spawn(EntityType.SHEEP, new BlockPos(4, 1, 2)), player);
-        sheep.hurtServer(level, level.damageSources().playerAttack(player), 1.0F);
+        sheep.hurt(level.damageSources().playerAttack(player), 1.0F);
         boolean[] bitten = {false};
         helper.onEachTick(() ->
         {
@@ -1912,14 +1945,14 @@ public class DFTMGameTests
         removeBarriers(helper);
         //running south at a sprint (5.6 blocks per second, faster than it creeps), the stalker far behind them
         ServerPlayer player = survivalPlayer(helper, 4, 1, 6, 0.0F);
-        player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 60, 4));
+        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 20 * 60, 4));
         HerobrineApparitionEntity stalker = stalker(helper, player, 4.5D, -3.5D);
         Vec3 start = player.position();
         int[] ran = {0};
         boolean[] ahead = {false};
         helper.onEachTick(() ->
         {
-            if (ran[0] < 60) {player.snapTo(start.x, start.y, start.z + ++ran[0] * 0.28D, 0.0F, 0.0F);}
+            if (ran[0] < 60) {player.moveTo(start.x, start.y, start.z + ++ran[0] * 0.28D, 0.0F, 0.0F);}
             ahead[0] |= stalker.getZ() > player.getZ() + 2.0D;
         });
         helper.succeedWhen(() ->
@@ -1958,7 +1991,7 @@ public class DFTMGameTests
         floor(helper, -4, 11, Blocks.STONE);
         HerobrineEntity herobrine = helper.spawn(DFTMEntities.HEROBRINE, new BlockPos(4, 1, 1));
         ServerPlayer player = survivalPlayer(helper, 4, 1, 6, 180.0F);
-        player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 60, 4));
+        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 20 * 60, 4));
         raiseShield(player);
         herobrine.setTarget(player);
         boolean[] axe = {false};
@@ -1970,7 +2003,7 @@ public class DFTMGameTests
         });
         helper.succeedWhen(() ->
         {
-            helper.assertTrue(axe[0] && player.getCooldowns().isOnCooldown(player.getOffhandItem()), "Herobrine's axe must knock the raised shield aside");
+            helper.assertTrue(axe[0] && player.getCooldowns().isOnCooldown(player.getOffhandItem().getItem()), "Herobrine's axe must knock the raised shield aside");
             herobrine.discard();
             removePlayer(player);
         });
@@ -1984,7 +2017,7 @@ public class DFTMGameTests
         removeBarriers(helper);
         List<BlockPos> cell = cell(helper, 4, 6);
         ServerPlayer player = survivalPlayer(helper, 4, 1, 6, 180.0F);
-        player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 60, 3));
+        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 20 * 60, 3));
         HerobrineEntity herobrine = helper.spawn(DFTMEntities.HEROBRINE, new BlockPos(4, 1, 1));
         herobrine.setTarget(player);
         helper.startSequence()
@@ -1993,7 +2026,7 @@ public class DFTMGameTests
                 .thenExecute(() ->
                 {
                     herobrine.discard();
-                    level.getEntitiesOfClass(HerobrineApparitionEntity.class, helper.getBounds().inflate(16.0D)).forEach(Entity::discard);
+                    level.getEntitiesOfClass(HerobrineApparitionEntity.class, bounds(helper).inflate(16.0D)).forEach(Entity::discard);
                     removePlayer(player);
                 })
                 .thenSucceed();
@@ -2029,7 +2062,7 @@ public class DFTMGameTests
         EndermanDisguiseEntity enderman = tntEnderman(helper, player);
         helper.startSequence()
                 .thenIdle(5)
-                .thenExecute(() -> enderman.hurtServer(level, level.damageSources().playerAttack(player), 5.0F))
+                .thenExecute(() -> enderman.hurt(level.damageSources().playerAttack(player), 5.0F))
                 .thenWaitUntil(() -> helper.assertTrue(enderman.isRemoved() && !stalkersAfter(helper, player).isEmpty(), "Hit, it must turn into Herobrine's stalker"))
                 .thenExecute(() ->
                 {
@@ -2060,7 +2093,7 @@ public class DFTMGameTests
     {
         ServerLevel level = helper.getLevel();
         ServerPlayer player = tntPlayer(helper);
-        player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 60, 4));
+        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 20 * 60, 4));
         EndermanDisguiseEntity enderman = tntEnderman(helper, player);
         BlockPos tnt = enderman.getTnt();
         BlockState floor = level.getBlockState(tnt.below());
@@ -2069,7 +2102,7 @@ public class DFTMGameTests
                 //lit by the player, as their flint and steel would
                 .thenExecute(() ->
                 {
-                    helper.assertTrue(TntBlockMixin.dontfollowthemap$prime(level, tnt, player), "The player must be able to light it");
+                    TntBlockMixin.dontfollowthemap$explode(level, tnt, player);
                     level.setBlock(tnt, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL_IMMEDIATE);
                 })
                 .thenWaitUntil(() -> helper.assertTrue(enderman.isRemoved() && level.getBlockState(tnt).is(Blocks.WATER), "Herobrine must show himself and pour water on it"))
@@ -2080,27 +2113,7 @@ public class DFTMGameTests
                 .thenWaitUntil(() -> helper.assertTrue(tntHerobrines(helper).isEmpty(), "And be gone"))
                 .thenExecute(() ->
                 {
-                    level.getEntitiesOfClass(ItemEntity.class, helper.getBounds().inflate(8.0D)).forEach(Entity::discard);
-                    removePlayer(player);
-                })
-                .thenSucceed();
-    }
-
-    @GameTest(environment = SURVIVAL_NO_TNT, maxTicks = 300, skyAccess = true) @Padding(12)
-    public void tntDisabledByTheGameRuleIsNotLit(GameTestHelper helper)
-    {
-        ServerLevel level = helper.getLevel();
-        ServerPlayer player = tntPlayer(helper);
-        EndermanDisguiseEntity enderman = tntEnderman(helper, player);
-        BlockPos tnt = enderman.getTnt();
-        boolean[] tried = {false};
-        helper.onEachTick(() -> tried[0] |= herobrineWith(helper, Items.FLINT_AND_STEEL) != null);
-        helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(tried[0] && tntHerobrines(helper).isEmpty(), "Herobrine must try to light it, then be gone"))
-                .thenExecute(() ->
-                {
-                    helper.assertTrue(litTnt(helper, tnt).isEmpty() && level.getBlockState(tnt).is(Blocks.TNT), "With TNT off (tnt_explodes), it must stay as it is, like a player's");
-                    level.setBlock(tnt, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                    level.getEntitiesOfClass(ItemEntity.class, bounds(helper).inflate(8.0D)).forEach(Entity::discard);
                     removePlayer(player);
                 })
                 .thenSucceed();
@@ -2116,12 +2129,12 @@ public class DFTMGameTests
     private static EndermanDisguiseEntity tntEnderman(GameTestHelper helper, ServerPlayer player)
     {
         helper.assertTrue(HauntEvents.tntEnderman(player), "There must be room for the enderman in front of the player");
-        return helper.getLevel().getEntitiesOfClass(EndermanDisguiseEntity.class, helper.getBounds().inflate(8.0D), enderman -> enderman.isAfter(player)).getFirst();
+        return helper.getLevel().getEntitiesOfClass(EndermanDisguiseEntity.class, bounds(helper).inflate(8.0D), enderman -> enderman.isAfter(player)).get(0);
     }
 
     private static List<HerobrineApparitionEntity> tntHerobrines(GameTestHelper helper)
     {
-        return helper.getLevel().getEntitiesOfClass(HerobrineApparitionEntity.class, helper.getBounds().inflate(8.0D), apparition -> apparition.getMode() == HerobrineApparitionEntity.Mode.TNT);
+        return helper.getLevel().getEntitiesOfClass(HerobrineApparitionEntity.class, bounds(helper).inflate(8.0D), apparition -> apparition.getMode() == HerobrineApparitionEntity.Mode.TNT);
     }
 
     @Nullable private static HerobrineApparitionEntity herobrineWith(GameTestHelper helper, Item item)
@@ -2141,7 +2154,7 @@ public class DFTMGameTests
 
     private static List<HerobrineApparitionEntity> stalkersAfter(GameTestHelper helper, ServerPlayer player)
     {
-        return helper.getLevel().getEntitiesOfClass(HerobrineApparitionEntity.class, helper.getBounds().inflate(16.0D), apparition -> apparition.getMode() == HerobrineApparitionEntity.Mode.STALK && apparition.getTargetPlayer() == player);
+        return helper.getLevel().getEntitiesOfClass(HerobrineApparitionEntity.class, bounds(helper).inflate(16.0D), apparition -> apparition.getMode() == HerobrineApparitionEntity.Mode.STALK && apparition.getTargetPlayer() == player);
     }
 
     /** A pillar of cobblestone on the floor at x and z, this many blocks high: gives its top block. */
@@ -2173,17 +2186,17 @@ public class DFTMGameTests
     private static void raiseShield(ServerPlayer player)
     {
         ItemStack shield = new ItemStack(Items.SHIELD);
-        BlocksAttacks blocks = shield.get(DataComponents.BLOCKS_ATTACKS);
-        shield.set(DataComponents.BLOCKS_ATTACKS, new BlocksAttacks(0.0F, blocks.disableCooldownScale(), blocks.damageReductions(), blocks.itemDamage(), blocks.bypassedBy(), blocks.blockSound(), blocks.disableSound()));
         player.setItemInHand(InteractionHand.OFF_HAND, shield);
         player.startUsingItem(InteractionHand.OFF_HAND);
+        //1.20.1 counts that quarter of a second down on the player, not on the shield: it went by already
+        ((LivingEntityMixin) player).dontfollowthemap$setUseItemRemaining(shield.getUseDuration() - 5);
     }
 
     /** The cobwebs a stalker put down on and around the floor of the test (the test area is cleared afterwards, not what lies around it). */
     private static void removeCobwebs(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
-        AABB around = helper.getBounds().inflate(24.0D);
+        AABB around = bounds(helper).inflate(24.0D);
         for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(around.minX, around.minY, around.minZ), BlockPos.containing(around.maxX, around.minY + 4.0D, around.maxZ)))
         {
             if (level.getBlockState(pos).is(Blocks.COBWEB)) {level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);}
@@ -2218,21 +2231,17 @@ public class DFTMGameTests
 
     /**
      * Like makeMockServerPlayerInLevel, but in survival: those always count as players in creative. Only in tests of their own environment (see SURVIVAL_PLAYERS).
-     * They can be hurt at once: their client says right away that it loaded the world (no player can be hurt before that, or for 3 seconds).
+     * They can be hurt at once (no player can be for 3 seconds after joining).
      */
     private static ServerPlayer survivalPlayer(GameTestHelper helper, int x, int y, int z, float yaw)
     {
         ServerLevel level = helper.getLevel();
-        CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "test-mock-player"), false);
-        ServerPlayer player = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation())
-        {
-            @Override public GameType gameMode() {return GameType.SURVIVAL;}
-        };
+        ServerPlayer player = new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), "test-mock-player"));
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
         new EmbeddedChannel(connection);
-        level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
+        level.getServer().getPlayerList().placeNewPlayer(connection, player);
         player.setGameMode(GameType.SURVIVAL);
-        player.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
+        ((ServerPlayerMixin) player).dontfollowthemap$setSpawnInvulnerableTime(0);
         teleport(helper, player, x, y, z, yaw);
         return player;
     }
@@ -2249,30 +2258,33 @@ public class DFTMGameTests
 
     private static boolean hasAdvancement(ServerPlayer player, String name)
     {
-        AdvancementHolder advancement = player.level().getServer().getAdvancements().get(DontFollowTheMap.id(name));
+        Advancement advancement = player.level().getServer().getAdvancements().getAdvancement(DontFollowTheMap.id(name));
         return advancement != null && player.getAdvancements().getOrStartProgress(advancement).isDone();
     }
 
     private static void teleport(GameTestHelper helper, ServerPlayer player, int x, int y, int z, float yaw)
     {
         BlockPos pos = helper.absolutePos(new BlockPos(x, y, z));
-        player.snapTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, yaw, 0.0F);
+        player.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, yaw, 0.0F);
         player.setYHeadRot(yaw);
     }
 
     private static void makeHome(ServerLevel level, ServerPlayer player, BlockPos home)
     {
-        player.setRespawnPosition(new ServerPlayer.RespawnConfig(new LevelData.RespawnData(GlobalPos.of(level.dimension(), home), 0.0F, 0.0F), true), false);
+        player.setRespawnPosition(level.dimension(), home, 0.0F, true, false);
         level.getChunkAt(home).setInhabitedTime(100000L);
     }
 
     private static void removePlayer(ServerPlayer player) {player.level().getServer().getPlayerList().remove(player);}
 
+    /** The 8x8 test area (see mixin/GameTestInfoMixin), which 1.20.1's helper keeps to itself. */
+    private static AABB bounds(GameTestHelper helper) {return ((GameTestHelperMixin) helper).dontfollowthemap$getBounds();}
+
     /** Takes down the barriers around the 8x8 test area: they stop whatever walks out of it, and block the view. */
     private static void removeBarriers(GameTestHelper helper)
     {
         ServerLevel level = helper.getLevel();
-        AABB bounds = helper.getBounds();
+        AABB bounds = bounds(helper);
         for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(bounds.minX - 1.0D, bounds.minY - 1.0D, bounds.minZ - 1.0D), BlockPos.containing(bounds.maxX, bounds.maxY, bounds.maxZ)))
         {
             if (level.getBlockState(pos).is(Blocks.BARRIER)) {level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);}

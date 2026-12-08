@@ -1,19 +1,23 @@
 package fr.factionbedrock.dontfollowthemap.network;
 
 import fr.factionbedrock.dontfollowthemap.DontFollowTheMap;
-import io.netty.buffer.ByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.fabricmc.fabric.api.networking.v1.FabricPacket;
+import net.fabricmc.fabric.api.networking.v1.PacketType;
+import net.minecraft.network.FriendlyByteBuf;
 
 /**
  * Sent by a client when its player starts or stops seeing, on their screen, an apparition that is after them (client/HerobrineSight):
  * the server can't tell by itself, it doesn't know their field of view. The stalker runs at them once seen.
  */
-public record HerobrineSeenPayload(int entityId, boolean seen) implements CustomPacketPayload
+public record HerobrineSeenPayload(int entityId, boolean seen) implements FabricPacket
 {
-    public static final CustomPacketPayload.Type<HerobrineSeenPayload> TYPE = new CustomPacketPayload.Type<>(DontFollowTheMap.id("herobrine_seen"));
-    public static final StreamCodec<ByteBuf, HerobrineSeenPayload> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, HerobrineSeenPayload::entityId, ByteBufCodecs.BOOL, HerobrineSeenPayload::seen, HerobrineSeenPayload::new);
+    public static final PacketType<HerobrineSeenPayload> TYPE = PacketType.create(DontFollowTheMap.id("herobrine_seen"), buf -> new HerobrineSeenPayload(buf.readVarInt(), buf.readBoolean()));
 
-    @Override public Type<HerobrineSeenPayload> type() {return TYPE;}
+    @Override public void write(FriendlyByteBuf buf)
+    {
+        buf.writeVarInt(this.entityId);
+        buf.writeBoolean(this.seen);
+    }
+
+    @Override public PacketType<HerobrineSeenPayload> getType() {return TYPE;}
 }

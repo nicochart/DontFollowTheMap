@@ -20,9 +20,11 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.util.DefaultRandomPos;
@@ -84,10 +86,10 @@ public class UnseenEntity extends PathfinderMob
         this.blocksBuilding = false;
     }
 
-    @Override protected void defineSynchedData(SynchedEntityData.Builder builder)
+    @Override protected void defineSynchedData()
     {
-        super.defineSynchedData(builder);
-        builder.define(DATA_FLEEING, false);
+        super.defineSynchedData();
+        this.entityData.define(DATA_FLEEING, false);
     }
 
     public static AttributeSupplier.Builder createAttributes()
@@ -98,7 +100,7 @@ public class UnseenEntity extends PathfinderMob
     /** Comes for the items dropped at the given position, then keeps following the player. False if there was nothing to take, nowhere to come from, or if one already follows them. */
     public static boolean comeForDrops(ServerPlayer player, BlockPos brokenPos)
     {
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         if (!level.getEntitiesOfClass(UnseenEntity.class, player.getBoundingBox().inflate(64.0D), unseen -> unseen.isAfter(player)).isEmpty()) {return false;}
         List<ItemEntity> drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(brokenPos).inflate(1.0D), item -> item.isAlive() && item.getAge() < 10 && !item.getItem().isEmpty());
         if (drops.isEmpty()) {return false;}
@@ -111,7 +113,7 @@ public class UnseenEntity extends PathfinderMob
     public static UnseenEntity spawn(ServerLevel level, BlockPos spot, ServerPlayer victim, List<ItemEntity> drops)
     {
         UnseenEntity unseen = new UnseenEntity(DFTMEntities.UNSEEN, level);
-        unseen.snapTo(spot.getX() + 0.5D, spot.getY(), spot.getZ() + 0.5D, victim.getRandom().nextFloat() * 360.0F, 0.0F);
+        unseen.moveTo(spot.getX() + 0.5D, spot.getY(), spot.getZ() + 0.5D, victim.getRandom().nextFloat() * 360.0F, 0.0F);
         unseen.victimId = victim.getUUID();
         unseen.wanted = Mth.nextInt(victim.getRandom(), MIN_LOOT, MAX_LOOT);
         drops.forEach(unseen::claim);
@@ -262,17 +264,17 @@ public class UnseenEntity extends PathfinderMob
         this.discard();
     }
 
-    @Override public boolean hurtServer(ServerLevel level, DamageSource source, float damage)
+    @Override public boolean hurt(DamageSource source, float damage)
     {
-        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {return super.hurtServer(level, source, damage);}
+        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {return super.hurt(source, damage);}
         //nothing can touch it before it has what it came for
-        if (!this.isFleeing() || this.gone || !(source.getEntity() instanceof Player)) {return false;}
+        if (!(this.level() instanceof ServerLevel level) || !this.isFleeing() || this.gone || !(source.getEntity() instanceof Player)) {return false;}
         //caught: it lets go of everything it took
         ServerPlayer victim = this.getVictim(level);
         for (ItemStack stack : this.carried)
         {
             if (victim != null) {HauntingData.get(victim).removeStolen(stack);}
-            this.spawnAtLocation(level, stack);
+            this.spawnAtLocation(stack);
         }
         this.carried.clear();
         this.leave(level, true);
@@ -286,9 +288,11 @@ public class UnseenEntity extends PathfinderMob
     @Override public boolean isPickable() {return this.isFleeing() && super.isPickable();}
 
     @Override public boolean isInvisible() {return true;}
+    //a player's eyes (1.20.1 has no eye height in the entity type)
+    @Override protected float getStandingEyeHeight(Pose pose, EntityDimensions dimensions) {return 1.62F;}
     @Override public boolean removeWhenFarAway(double distSqr) {return false;}
-    @Override public boolean canBeLeashed() {return false;}
+    @Override public boolean canBeLeashed(Player player) {return false;}
     @Override public boolean shouldShowName() {return false;}
-    @Override protected boolean shouldDropLoot(ServerLevel level) {return false;}
+    @Override protected boolean shouldDropLoot() {return false;}
     @Override public boolean canBeAffected(MobEffectInstance effect) {return false;}
 }

@@ -8,10 +8,10 @@ import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
-/** A TNT lit by someone, as a player lights it (entity/TntPrank): in 1.21.11, only the block itself can say who lit it. */
+/** A TNT lit by someone, as a player lights it (entity/TntPrank): in 1.20.1, only the block itself can say who lit it. */
 @Mixin(TntBlock.class)
 public interface TntBlockMixin
 {
-    @Invoker("prime")
-    static boolean dontfollowthemap$prime(Level level, BlockPos pos, @Nullable LivingEntity source) {throw new AssertionError();}
+    @Invoker("explode")
+    static void dontfollowthemap$explode(Level level, BlockPos pos, @Nullable LivingEntity source) {throw new AssertionError();}
 }

@@ -1,0 +1,12 @@
+{
+  
+  "criteria": {"triggered": {"trigger": "minecraft:impossible"}},
+  "display": {
+    "title": {"translate": "advancements.dontfollowthemap.watched.title"},
+    "description": {"translate": "advancements.dontfollowthemap.watched.description"},
+    "icon": {"item": "minecraft:ender_eye"},
+    "frame": "task",
+    "hidden": false,
+    "background": "minecraft:textures/gui/advancements/backgrounds/stone.png", "announce_to_chat": false
+  }
+}

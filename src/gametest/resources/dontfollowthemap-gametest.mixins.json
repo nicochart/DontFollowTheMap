@@ -1,11 +1,18 @@
 {
 	"required": true,
 	"package": "fr.factionbedrock.dontfollowthemap.gametest.mixin",
-	"compatibilityLevel": "JAVA_21",
+	"compatibilityLevel": "JAVA_17",
 	"mixins": [
+		"GameTestBatchRunnerMixin",
+		"GameTestHelperMixin",
+		"GameTestInfoMixin",
 		"GameTestServerMixin",
-		"StructureGridSpawnerMixin",
-		"TestInstanceBlockEntityMixin"
+		"LivingEntityMixin",
+		"ServerPlayerMixin",
+		"StructureUtilsMixin"
+	],
+	"client": [
+		"CubeMapMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

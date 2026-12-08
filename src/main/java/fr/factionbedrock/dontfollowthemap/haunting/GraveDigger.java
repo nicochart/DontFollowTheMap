@@ -49,7 +49,7 @@ public class GraveDigger
             level.setBlock(sign, SignWoods.localSign(level, sign, random, true).defaultBlockState().setValue(WallSignBlock.FACING, direction), Block.UPDATE_ALL);
             if (level.getBlockEntity(sign) instanceof SignBlockEntity signEntity)
             {
-                SignWriter.write(signEntity, level.registryAccess(), SignWriter.centered(List.of(Component.translatable("sign.dontfollowthemap.grave"), Component.literal(player.getPlainTextName()))), false);
+                SignWriter.write(signEntity, SignWriter.centered(List.of(Component.translatable("sign.dontfollowthemap.grave"), Component.literal(player.getName().getString()))), false);
             }
             return head.below(2);
         }

@@ -22,7 +22,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -55,9 +54,9 @@ public class SealEvents
     /** Slips the seal map into the player's inventory (used when they wake up and never got one). */
     public static boolean slipMapIntoPocket(ServerPlayer player)
     {
-        ItemStack map = SealMaps.create(player.level(), player.blockPosition());
+        ItemStack map = SealMaps.create(player.serverLevel(), player.blockPosition());
         if (map == null) {return false;}
-        if (!player.getInventory().add(map)) {player.spawnAtLocation(player.level(), map);}
+        if (!player.getInventory().add(map)) {player.spawnAtLocation(map);}
         player.displayClientMessage(Component.translatable("message.dontfollowthemap.map_in_pocket").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC), true);
         player.level().playSound(null, player.getX(), player.getY(), player.getZ(), DFTMSounds.WHISPER, SoundSource.HOSTILE, 0.7F, 1.0F);
         HauntingData.get(player).mapDeliveredAt = HauntingDirector.now(player.level().getServer());
@@ -66,7 +65,7 @@ public class SealEvents
 
     public static void breakSeal(ServerLevel level, BlockPos sealPos, ServerPlayer player, ItemStack map)
     {
-        map.consume(1, player);
+        if (!player.getAbilities().instabuild) {map.shrink(1);}
         level.setBlock(sealPos, level.getBlockState(sealPos).setValue(SealBlock.STATE, SealBlock.State.OPEN), Block.UPDATE_ALL);
         HauntingData.get(player).sealState = HauntingData.FREED;
         DFTMAdvancements.award(player, "free_him");
@@ -112,9 +111,9 @@ public class SealEvents
         if (!seal.is(DFTMBlocks.SEAL) || seal.getValue(SealBlock.STATE) != SealBlock.State.OPEN || findHerobrine(level, sealPos) != null) {return;}
         Vec3 center = Vec3.atBottomCenterOf(sealPos.above());
         HauntEffects.lightning(level, center);
-        HerobrineEntity herobrine = DFTMEntities.HEROBRINE.create(level, EntitySpawnReason.EVENT);
+        HerobrineEntity herobrine = DFTMEntities.HEROBRINE.create(level);
         if (herobrine == null) {return;}
-        herobrine.snapTo(center.x, center.y, center.z, level.getRandom().nextFloat() * 360.0F, 0.0F);
+        herobrine.moveTo(center.x, center.y, center.z, level.getRandom().nextFloat() * 360.0F, 0.0F);
         herobrine.setSealPos(sealPos);
         level.addFreshEntity(herobrine);
         level.sendParticles(ParticleTypes.LARGE_SMOKE, center.x, center.y + 1.0D, center.z, 60, 0.4D, 1.0D, 0.4D, 0.05D);
@@ -141,13 +140,13 @@ public class SealEvents
         for (ServerPlayer player : level.getPlayers(p -> p.distanceToSqr(pos) < 64.0D * 64.0D))
         {
             HauntingData data = HauntingData.get(player);
-            for (ItemStack stolen : data.stolen) {herobrine.spawnAtLocation(level, stolen.copy());}
+            for (ItemStack stolen : data.stolen) {herobrine.spawnAtLocation(stolen.copy());}
             data.stolen.clear();
             data.onHerobrineDefeated(now);
             data.worldDefeats = peace.defeats();
             DFTMAdvancements.award(player, "quiet_again");
             player.sendSystemMessage(Component.translatable("message.dontfollowthemap.defeated").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
         }
-        herobrine.spawnAtLocation(level, new ItemStack(DFTMItems.SEAL_FRAGMENT));
+        herobrine.spawnAtLocation(new ItemStack(DFTMItems.SEAL_FRAGMENT));
     }
 }

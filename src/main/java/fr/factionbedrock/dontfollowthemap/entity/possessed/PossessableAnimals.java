@@ -3,17 +3,17 @@ package fr.factionbedrock.dontfollowthemap.entity.possessed;
 import fr.factionbedrock.dontfollowthemap.config.DFTMConfig;
 import fr.factionbedrock.dontfollowthemap.registry.DFTMEntities;
 import fr.factionbedrock.dontfollowthemap.registry.DFTMSounds;
-import net.minecraft.core.component.DataComponentType;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.world.entity.ConversionParams;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.entity.animal.chicken.Chicken;
-import net.minecraft.world.entity.animal.cow.Cow;
-import net.minecraft.world.entity.animal.pig.Pig;
-import net.minecraft.world.entity.animal.sheep.Sheep;
+import net.minecraft.world.entity.animal.Chicken;
+import net.minecraft.world.entity.animal.Cow;
+import net.minecraft.world.entity.animal.Pig;
+import net.minecraft.world.entity.animal.Sheep;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
@@ -30,17 +30,14 @@ public class PossessableAnimals
                 to.setColor(from.getColor());
                 to.setSheared(from.isSheared());
             });
+    //cows, pigs and chickens have no variants in 1.20.1
     public static final Kind<Cow> COW = new Kind<>(Cow.class, EntityType.COW, DFTMEntities.POSSESSED_COW, config -> config.possessedCows,
-            DFTMSounds.POSSESSED_COW_AMBIENT, DFTMSounds.POSSESSED_COW_ATTACK, (from, to) -> copyComponent(from, to, DataComponents.COW_VARIANT));
-    //its saddle is equipment: the conversion keeps it
+            DFTMSounds.POSSESSED_COW_AMBIENT, DFTMSounds.POSSESSED_COW_ATTACK, (from, to) -> {});
+    //its saddle is no equipment in 1.20.1: the conversion doesn't keep it
     public static final Kind<Pig> PIG = new Kind<>(Pig.class, EntityType.PIG, DFTMEntities.POSSESSED_PIG, config -> config.possessedPigs,
-            DFTMSounds.POSSESSED_PIG_AMBIENT, DFTMSounds.POSSESSED_PIG_ATTACK, (from, to) -> copyComponent(from, to, DataComponents.PIG_VARIANT));
+            DFTMSounds.POSSESSED_PIG_AMBIENT, DFTMSounds.POSSESSED_PIG_ATTACK, (from, to) -> {if (from.isSaddled()) {to.equipSaddle(null);}});
     public static final Kind<Chicken> CHICKEN = new Kind<>(Chicken.class, EntityType.CHICKEN, DFTMEntities.POSSESSED_CHICKEN, config -> config.possessedChickens,
-            DFTMSounds.POSSESSED_CHICKEN_AMBIENT, DFTMSounds.POSSESSED_CHICKEN_ATTACK, (from, to) ->
-            {
-                copyComponent(from, to, DataComponents.CHICKEN_VARIANT);
-                to.eggTime = from.eggTime;
-            });
+            DFTMSounds.POSSESSED_CHICKEN_AMBIENT, DFTMSounds.POSSESSED_CHICKEN_ATTACK, (from, to) -> to.eggTime = from.eggTime);
     public static final List<Kind<?>> ALL = List.of(SHEEP, COW, PIG, CHICKEN);
 
     /** The kinds the config allows the haunting to possess. */
@@ -71,12 +68,6 @@ public class PossessableAnimals
         return kind == null ? null : kind.possess(animal, victim);
     }
 
-    private static <T> void copyComponent(Animal from, Animal to, DataComponentType<T> type)
-    {
-        T value = from.get(type);
-        if (value != null) {to.setComponent(type, value);}
-    }
-
     /**
      * One kind of possessable animal. Its possessed entity extends the plain one, so that the vanilla renderer, model, variants,
      * sounds and loot all apply to it; copyLooks carries over everything that makes this particular animal look like itself.
@@ -86,18 +77,46 @@ public class PossessableAnimals
     {
         @Nullable public Animal possess(Animal animal, Player victim)
         {
-            A plain = this.animalClass.cast(animal);
-            return plain.convertTo(this.possessedType, ConversionParams.single(plain, true, false), possessed ->
-            {
-                this.copy(plain, possessed);
-                ((PossessedAnimal) possessed).getPossession().setVictim(victim);
-            });
+            A possessed = this.convert(this.animalClass.cast(animal), this.possessedType);
+            if (possessed != null) {((PossessedAnimal) possessed).getPossession().setVictim(victim);}
+            return possessed;
         }
 
-        public void release(Animal possessed)
+        public void release(Animal possessed) {this.convert(this.animalClass.cast(possessed), this.plainType);}
+
+        /**
+         * What Mob.convertTo does (equipment kept), except that this animal's looks are carried over before the new one joins the level:
+         * 1.20.1's convertTo adds it first, and it would show its default looks for a tick.
+         */
+        @Nullable private <T extends A> T convert(A from, EntityType<T> type)
         {
-            A from = this.animalClass.cast(possessed);
-            from.convertTo(this.plainType, ConversionParams.single(from, true, false), plain -> this.copy(from, plain));
+            T to = type.create(from.level());
+            if (to == null) {return null;}
+            to.copyPosition(from);
+            to.setBaby(from.isBaby());
+            to.setNoAi(from.isNoAi());
+            if (from.hasCustomName())
+            {
+                to.setCustomName(from.getCustomName());
+                to.setCustomNameVisible(from.isCustomNameVisible());
+            }
+            if (from.isPersistenceRequired()) {to.setPersistenceRequired();}
+            to.setInvulnerable(from.isInvulnerable());
+            for (EquipmentSlot slot : EquipmentSlot.values())
+            {
+                ItemStack stack = from.getItemBySlot(slot);
+                if (!stack.isEmpty()) {to.setItemSlot(slot, stack.copyAndClear());}
+            }
+            this.copy(from, to);
+            from.level().addFreshEntity(to);
+            if (from.isPassenger())
+            {
+                Entity vehicle = from.getVehicle();
+                from.stopRiding();
+                to.startRiding(vehicle, true);
+            }
+            from.discard();
+            return to;
         }
 
         private void copy(A from, A to)

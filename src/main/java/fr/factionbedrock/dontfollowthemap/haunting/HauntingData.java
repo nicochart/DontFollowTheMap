@@ -30,8 +30,8 @@ public class HauntingData
             Codec.LONG.optionalFieldOf("haunt_ticks", 0L).forGetter(data -> data.hauntTicks),
             Codec.LONG.optionalFieldOf("next_event", 0L).forGetter(data -> data.nextEventTime),
             Codec.LONG.optionalFieldOf("next_whisper", 0L).forGetter(data -> data.nextWhisperTime),
-            //lenient: a reaction removed by an update only forgets the cooldowns, not the rest
-            Codec.unboundedMap(Reaction.CODEC, Codec.LONG).lenientOptionalFieldOf("last_reactions", Map.of()).forGetter(data -> data.lastReactions),
+            //lenient (as optionalFieldOf is in 1.20.1): a reaction removed by an update only forgets the cooldowns, not the rest
+            Codec.unboundedMap(Reaction.CODEC, Codec.LONG).optionalFieldOf("last_reactions", Map.of()).forGetter(data -> data.lastReactions),
             Codec.LONG.optionalFieldOf("map_delivered", -1L).forGetter(data -> data.mapDeliveredAt),
             Codec.LONG.optionalFieldOf("peace_until", 0L).forGetter(data -> data.peaceUntil),
             Codec.INT.optionalFieldOf("sightings", 0).forGetter(data -> data.sightings),
@@ -121,7 +121,7 @@ public class HauntingData
         if (stack.isEmpty()) {return;}
         for (ItemStack stolenStack : this.stolen)
         {
-            if (ItemStack.isSameItemSameComponents(stolenStack, stack) && stolenStack.getCount() < stolenStack.getMaxStackSize())
+            if (ItemStack.isSameItemSameTags(stolenStack, stack) && stolenStack.getCount() < stolenStack.getMaxStackSize())
             {
                 int moved = Math.min(stack.getCount(), stolenStack.getMaxStackSize() - stolenStack.getCount());
                 stolenStack.grow(moved);
@@ -139,7 +139,7 @@ public class HauntingData
         for (int i = this.stolen.size() - 1; i >= 0 && remaining > 0; i--)
         {
             ItemStack stolenStack = this.stolen.get(i);
-            if (!ItemStack.isSameItemSameComponents(stolenStack, stack)) {continue;}
+            if (!ItemStack.isSameItemSameTags(stolenStack, stack)) {continue;}
             int removed = Math.min(remaining, stolenStack.getCount());
             stolenStack.shrink(removed);
             remaining -= removed;

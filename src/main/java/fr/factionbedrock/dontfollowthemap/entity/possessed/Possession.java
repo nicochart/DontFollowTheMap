@@ -6,7 +6,7 @@ import fr.factionbedrock.dontfollowthemap.entity.Pursuit;
 import fr.factionbedrock.dontfollowthemap.haunting.HauntSpots;
 import fr.factionbedrock.dontfollowthemap.util.Facing;
 import fr.factionbedrock.dontfollowthemap.util.Players;
-import net.minecraft.core.UUIDUtil;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -24,8 +24,6 @@ import net.minecraft.world.entity.ai.goal.GoalSelector;
 import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -119,7 +117,8 @@ public class Possession
     {
         this.phaseTicks++;
         //spawned from an egg: it picks whoever is around
-        if (this.victimId == null && level.getNearestPlayer(this.animal, 32.0D) instanceof Player nearest) {this.victimId = nearest.getUUID();}
+        Player nearest = this.victimId == null ? level.getNearestPlayer(this.animal, 32.0D) : null;
+        if (nearest != null) {this.victimId = nearest.getUUID();}
         ServerPlayer victim = Players.inLevel(level, this.victimId);
         if (victim == null || !Players.isInTheGame(victim) || this.animal.distanceToSqr(victim) > RELEASE_DISTANCE * RELEASE_DISTANCE)
         {
@@ -161,7 +160,7 @@ public class Possession
                     if (this.besiege(level, victim)) {return;}
                 }
                 if (this.biteCooldown > 0) {this.biteCooldown--;}
-                else if (this.animal.isWithinMeleeAttackRange(victim) && this.animal.hasLineOfSight(victim))
+                else if (Pursuit.isWithinMeleeAttackRange(this.animal, victim) && this.animal.hasLineOfSight(victim))
                 {
                     level.playSound(null, this.animal.getX(), this.animal.getY(), this.animal.getZ(), this.kind.attackSound(), SoundSource.HOSTILE, 1.0F, 1.0F);
                     if (this.bite(level, victim)) {this.setPhase(Phase.FLEE);}
@@ -226,7 +225,7 @@ public class Possession
         Vec3 across = way.multiply(1.0D, 0.0D, 1.0D).scale(1.0D / covered);
         this.animal.getNavigation().stop();
         this.animal.setDeltaMovement(across.x, up, across.z);
-        this.animal.needsSync = true;
+        this.animal.hasImpulse = true;
     }
 
     /** True if it bit them, false if a shield held up against it stopped it. */
@@ -237,14 +236,14 @@ public class Possession
         if (Players.isShieldedFrom(victim, this.animal))
         {
             DamageSource blow = this.animal.damageSources().mobAttack(this.animal);
-            victim.hurtServer(level, blow, damage);
+            victim.hurt(blow, damage);
             //it bounces off (its path is over: back where it started, the same path again would count as already walked)
             this.animal.getNavigation().stop();
             this.animal.knockback(0.5D, victim.getX() - this.animal.getX(), victim.getZ() - this.animal.getZ());
             return false;
         }
-        DamageSource bite = new DamageSource(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(BITE), this.animal);
-        if (victim.hurtServer(level, bite, damage))
+        DamageSource bite = new DamageSource(level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(BITE), this.animal);
+        if (victim.hurt(bite, damage))
         {
             //the cow's charge throws them back
             double knockback = this.animal.getAttributeValue(Attributes.ATTACK_KNOCKBACK);
@@ -294,7 +293,7 @@ public class Possession
     /** Shearing, milking or saddling it is not a good idea either. Returns the interaction result. */
     public InteractionResult onInteract(Player player, InteractionResult result)
     {
-        if (result.consumesAction() && !this.animal.level().isClientSide()) {this.provoke(player);}
+        if (result.consumesAction() && !this.animal.level().isClientSide) {this.provoke(player);}
         return result;
     }
 
@@ -305,20 +304,20 @@ public class Possession
         this.setPhase(Phase.ATTACK);
     }
 
-    public void save(ValueOutput output)
+    public void save(CompoundTag tag)
     {
-        output.putString("Phase", this.phase.name());
-        output.putInt("PhaseTicks", this.phaseTicks);
-        output.putInt("CloseStareTicks", this.closeStareTicks);
-        output.storeNullable("Victim", UUIDUtil.CODEC, this.victimId);
+        tag.putString("Phase", this.phase.name());
+        tag.putInt("PhaseTicks", this.phaseTicks);
+        tag.putInt("CloseStareTicks", this.closeStareTicks);
+        if (this.victimId != null) {tag.putUUID("Victim", this.victimId);}
     }
 
-    public void load(ValueInput input)
+    public void load(CompoundTag tag)
     {
-        try {this.phase = Phase.valueOf(input.getStringOr("Phase", Phase.STARE.name()));}
+        try {this.phase = Phase.valueOf(tag.getString("Phase"));}
         catch (IllegalArgumentException e) {this.phase = Phase.STARE;}
-        this.phaseTicks = input.getIntOr("PhaseTicks", 0);
-        this.closeStareTicks = input.getIntOr("CloseStareTicks", 0);
-        this.victimId = input.read("Victim", UUIDUtil.CODEC).orElse(null);
+        this.phaseTicks = tag.getInt("PhaseTicks");
+        this.closeStareTicks = tag.getInt("CloseStareTicks");
+        this.victimId = tag.hasUUID("Victim") ? tag.getUUID("Victim") : null;
     }
 }

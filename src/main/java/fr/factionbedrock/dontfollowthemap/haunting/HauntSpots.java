@@ -3,7 +3,6 @@ package fr.factionbedrock.dontfollowthemap.haunting;
 import fr.factionbedrock.dontfollowthemap.DontFollowTheMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.GlobalPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
@@ -12,7 +11,7 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -20,7 +19,6 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jetbrains.annotations.Nullable;
@@ -139,9 +137,14 @@ public class HauntSpots
         return findDown(level, x, z, nearY + 8, nearY - 8, orInLiquid);
     }
 
+    //traced as the game clips, the blocks colliding with nothing in particular: 1.20.1's clip wants an entity to collide with
     public static boolean canSee(ServerLevel level, Vec3 from, Vec3 to)
     {
-        return level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty())).getType() == HitResult.Type.MISS;
+        return BlockGetter.traverseBlocks(from, to, level, (blocks, pos) ->
+        {
+            BlockState state = blocks.getBlockState(pos);
+            return blocks.clipWithInteractionOverride(from, to, pos, state.getCollisionShape(blocks, pos, CollisionContext.empty()), state) == null ? null : false;
+        }, blocks -> true);
     }
 
     /** Horizontal angle, in degrees, between where the player looks and the given point. */
@@ -155,7 +158,7 @@ public class HauntSpots
     /** True if the player can't see the point right now (behind them, or behind a wall). */
     public static boolean isHiddenFrom(ServerPlayer player, Vec3 point)
     {
-        return angleFromView(player, point) > 75.0D || !canSee(player.level(), player.getEyePosition(), point);
+        return angleFromView(player, point) > 75.0D || !canSee(player.serverLevel(), player.getEyePosition(), point);
     }
 
     /**
@@ -176,7 +179,7 @@ public class HauntSpots
     /** The same, where a spot in water or lava will do too when orInLiquid: for Herobrine himself, who swims (a lake around the player...). */
     @Nullable public static Vec3 findSightingSpot(ServerPlayer player, double minDistance, double maxDistance, double minAngle, double maxAngle, double othersDistance, boolean orInLiquid)
     {
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         RandomSource random = player.getRandom();
         boolean outside = level.canSeeSky(player.blockPosition().above());
         float lookYaw = player.getYRot();
@@ -198,13 +201,13 @@ public class HauntSpots
     /** Whether a player other than this one (spectators aside) is within distance of the point. */
     public static boolean isNearOtherPlayer(ServerPlayer player, Vec3 point, double distance)
     {
-        return !player.level().getPlayers(other -> other != player && !other.isSpectator() && other.distanceToSqr(point) < distance * distance, 1).isEmpty();
+        return !player.serverLevel().getPlayers(other -> other != player && !other.isSpectator() && other.distanceToSqr(point) < distance * distance, 1).isEmpty();
     }
 
     /** A spot from which the player can't be seen being approached: out of view and on the ground. */
     @Nullable public static BlockPos findHiddenSpotAround(ServerPlayer player, BlockPos center, int minRadius, int maxRadius, int verticalRange)
     {
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         RandomSource random = player.getRandom();
         for (int attempt = 0; attempt < 20; attempt++)
         {
@@ -224,12 +227,10 @@ public class HauntSpots
     /** The player's bed (or respawn anchor), if it is in their current dimension, loaded, and in a chunk they really live in. */
     @Nullable public static BlockPos findHome(ServerPlayer player)
     {
-        ServerPlayer.RespawnConfig respawn = player.getRespawnConfig();
-        if (respawn == null) {return null;}
-        GlobalPos home = respawn.respawnData().globalPos();
-        ServerLevel level = player.level();
-        if (home.dimension() != level.dimension() || !level.isLoaded(home.pos())) {return null;}
-        return level.getChunkAt(home.pos()).getInhabitedTime() >= MIN_HOME_INHABITED_TIME ? home.pos() : null;
+        BlockPos home = player.getRespawnPosition();
+        ServerLevel level = player.serverLevel();
+        if (home == null || player.getRespawnDimension() != level.dimension() || !level.isLoaded(home)) {return null;}
+        return level.getChunkAt(home).getInhabitedTime() >= MIN_HOME_INHABITED_TIME ? home : null;
     }
 
     /** Would a redstone torch placed here power something? (doors, pistons, TNT, redstone dust, lamps...) */

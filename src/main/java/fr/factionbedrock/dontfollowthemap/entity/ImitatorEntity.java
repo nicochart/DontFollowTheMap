@@ -25,14 +25,17 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -148,7 +151,7 @@ public class ImitatorEntity extends PathfinderMob
         super(type, level);
         this.xpReward = 0;
         //its paths go through the closed doors: it opens them itself (see openDoorsAhead)
-        this.getNavigation().setCanOpenDoors(true);
+        ((GroundPathNavigation) this.getNavigation()).setCanOpenDoors(true);
     }
 
     public static AttributeSupplier.Builder createAttributes()
@@ -163,7 +166,7 @@ public class ImitatorEntity extends PathfinderMob
         ImitatorEntity imitator = new ImitatorEntity(DFTMEntities.IMITATOR, level);
         RandomSource random = victim.getRandom();
         float yaw = random.nextFloat() * 360.0F;
-        imitator.snapTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, yaw, 0.0F);
+        imitator.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, yaw, 0.0F);
         imitator.setYHeadRot(yaw);
         imitator.setYBodyRot(yaw);
         //it stands on the ground from the start: it can find its way at once (no path is looked for in mid-air)
@@ -192,7 +195,7 @@ public class ImitatorEntity extends PathfinderMob
         if (player != null)
         {
             this.entityData.set(DATA_SKIN_OWNER, player.getStringUUID());
-            this.setCustomName(Component.literal(player.getGameProfile().name()));
+            this.setCustomName(Component.literal(player.getGameProfile().getName()));
             this.setCustomNameVisible(true);
         }
         else
@@ -203,10 +206,10 @@ public class ImitatorEntity extends PathfinderMob
         }
     }
 
-    @Override protected void defineSynchedData(SynchedEntityData.Builder builder)
+    @Override protected void defineSynchedData()
     {
-        super.defineSynchedData(builder);
-        builder.define(DATA_SKIN_OWNER, "");
+        super.defineSynchedData();
+        this.entityData.define(DATA_SKIN_OWNER, "");
     }
 
     /** Whose skin it wears (see the renderer): null for the default skin. */
@@ -230,9 +233,10 @@ public class ImitatorEntity extends PathfinderMob
         this.goalSelector.addGoal(0, new FloatGoal(this));
     }
 
-    @Override protected void customServerAiStep(ServerLevel level)
+    @Override protected void customServerAiStep()
     {
-        super.customServerAiStep(level);
+        super.customServerAiStep();
+        ServerLevel level = (ServerLevel) this.level();
         ServerPlayer victim = Players.inLevel(level, this.victimId);
         if (victim == null || !Players.isInTheGame(victim) || this.distanceToSqr(victim) > 96.0D * 96.0D)
         {
@@ -385,7 +389,7 @@ public class ImitatorEntity extends PathfinderMob
         {
             if (ChestBlockEntity.getOpenCount(level, pos) > 0) {return false;}
             level.blockEvent(pos, chest, 1, open ? 1 : 0);
-            sound = open ? chest.getOpenChestSound() : chest.getCloseChestSound();
+            sound = open ? SoundEvents.CHEST_OPEN : SoundEvents.CHEST_CLOSE;
         }
         else if (state.getBlock() instanceof BarrelBlock)
         {
@@ -491,7 +495,7 @@ public class ImitatorEntity extends PathfinderMob
     /** Someone (or something) stands in the doorway: a player wouldn't close the door on them. */
     private boolean isDoorwayTaken(ServerLevel level, BlockPos door)
     {
-        return !level.getEntitiesOfClass(LivingEntity.class, AABB.encapsulatingFullBlocks(door, door.above()), entity -> entity != this && entity.isAlive() && !entity.isSpectator()).isEmpty();
+        return !level.getEntitiesOfClass(LivingEntity.class, new AABB(door).minmax(new AABB(door.above())), entity -> entity != this && entity.isAlive() && !entity.isSpectator()).isEmpty();
     }
 
     //attack
@@ -642,7 +646,7 @@ public class ImitatorEntity extends PathfinderMob
             boolean shielded = Players.isShieldedFrom(prey, this);
             this.swing(InteractionHand.MAIN_HAND);
             //their shield stops it (a sword doesn't knock it aside): it keeps hitting, but not for ever
-            if (!this.doHurtTarget(level, prey) && shielded && ++this.parriedBlows >= PARRIED_BLOWS)
+            if (!this.doHurtTarget(prey) && shielded && ++this.parriedBlows >= PARRIED_BLOWS)
             {
                 this.dropDisguise(level, prey);
                 return;
@@ -692,12 +696,12 @@ public class ImitatorEntity extends PathfinderMob
         this.discard();
     }
 
-    @Override public boolean hurtServer(ServerLevel level, DamageSource source, float damage)
+    @Override public boolean hurt(DamageSource source, float damage)
     {
-        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {return super.hurtServer(level, source, damage);}
+        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {return super.hurt(source, damage);}
         //only the blows of players get through: taken like anyone would take them (damage, knockback), but never deadly
-        if (this.unmaskedBy != null || !(source.getEntity() instanceof Player player) || player.isSpectator()) {return false;}
-        boolean hurt = super.hurtServer(level, source, Math.max(0.0F, Math.min(damage, this.getHealth() - 1.0F)));
+        if (!(this.level() instanceof ServerLevel level) || this.unmaskedBy != null || !(source.getEntity() instanceof Player player) || player.isSpectator()) {return false;}
+        boolean hurt = super.hurt(source, Math.max(0.0F, Math.min(damage, this.getHealth() - 1.0F)));
         if (!this.armed) {this.unmask(level, player, true);}
         else if (hurt && ++this.blowsTaken >= ARMED_BLOWS) {this.unmask(level, player, false);}
         //it turns on whoever hits it
@@ -723,9 +727,11 @@ public class ImitatorEntity extends PathfinderMob
 
     //no fall hurts it: after its prey, it jumps down from anywhere (not while it pretends, a player wouldn't)
     @Override public int getMaxFallDistance() {return this.preyId != null ? 32 : super.getMaxFallDistance();}
+    //a player's eyes (1.20.1 has no eye height in the entity type)
+    @Override protected float getStandingEyeHeight(Pose pose, EntityDimensions dimensions) {return 1.62F;}
     @Override public boolean isPushable() {return this.unmaskedBy == null && super.isPushable();}
     @Override public boolean removeWhenFarAway(double distSqr) {return false;}
-    @Override public boolean canBeLeashed() {return false;}
+    @Override public boolean canBeLeashed(Player player) {return false;}
     @Override public boolean canBeAffected(MobEffectInstance effect) {return false;}
-    @Override protected boolean shouldDropLoot(ServerLevel level) {return false;}
+    @Override protected boolean shouldDropLoot() {return false;}
 }

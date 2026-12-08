@@ -4,15 +4,11 @@ import fr.factionbedrock.dontfollowthemap.command.DFTMCommand;
 import fr.factionbedrock.dontfollowthemap.config.DFTMConfig;
 import fr.factionbedrock.dontfollowthemap.entity.HerobrineApparitionEntity;
 import fr.factionbedrock.dontfollowthemap.haunting.HauntingDirector;
-import fr.factionbedrock.dontfollowthemap.network.FightStartingPayload;
-import fr.factionbedrock.dontfollowthemap.network.HauntedPayload;
-import fr.factionbedrock.dontfollowthemap.network.HerobrineAppearedPayload;
 import fr.factionbedrock.dontfollowthemap.network.HerobrineSeenPayload;
 import fr.factionbedrock.dontfollowthemap.registry.*;
 import net.fabricmc.api.ModInitializer;
-import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -33,15 +29,12 @@ public class DontFollowTheMap implements ModInitializer
         DFTMEntities.registerAttributes();
         HauntingDirector.registerEvents();
         DFTMCommand.register();
-        PayloadTypeRegistry.playS2C().register(FightStartingPayload.TYPE, FightStartingPayload.CODEC);
-        PayloadTypeRegistry.playS2C().register(HauntedPayload.TYPE, HauntedPayload.CODEC);
-        PayloadTypeRegistry.playS2C().register(HerobrineAppearedPayload.TYPE, HerobrineAppearedPayload.CODEC);
-        PayloadTypeRegistry.playC2S().register(HerobrineSeenPayload.TYPE, HerobrineSeenPayload.CODEC);
-        ServerPlayNetworking.registerGlobalReceiver(HerobrineSeenPayload.TYPE, (payload, context) ->
+        //1.20.1's packets need no registering: their type reads them (see network)
+        ServerPlayNetworking.registerGlobalReceiver(HerobrineSeenPayload.TYPE, (payload, player, responseSender) ->
         {
-            if (context.player().level().getEntity(payload.entityId()) instanceof HerobrineApparitionEntity apparition) {apparition.setSeenBy(context.player(), payload.seen());}
+            if (player.level().getEntity(payload.entityId()) instanceof HerobrineApparitionEntity apparition) {apparition.setSeenBy(player, payload.seen());}
         });
     }
 
-    public static Identifier id(String path) {return Identifier.fromNamespaceAndPath(MODID, path);}
+    public static ResourceLocation id(String path) {return new ResourceLocation(MODID, path);}
 }

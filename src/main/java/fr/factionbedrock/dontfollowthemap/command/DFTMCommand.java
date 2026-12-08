@@ -69,7 +69,7 @@ public class DFTMCommand
 
     private static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext buildContext)
     {
-        dispatcher.register(Commands.literal("dontfollowthemap").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+        dispatcher.register(Commands.literal("dontfollowthemap").requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("status")
                         .executes(context -> status(context, context.getSource().getPlayerOrException()))
                         .then(Commands.argument("player", EntityArgument.player()).executes(context -> status(context, EntityArgument.getPlayer(context, "player")))))
@@ -140,8 +140,8 @@ public class DFTMCommand
         int distance = Mth.floor(Math.sqrt(Mth.square(center.getX() + 0.5D - from.x) + Mth.square(center.getZ() + 0.5D - from.z)));
         Component coordinates = ComponentUtils.wrapInSquareBrackets(Component.translatable("chat.coordinates", center.getX(), y, center.getZ()))
                 .withStyle(style -> style.withColor(ChatFormatting.GREEN)
-                        .withClickEvent(new ClickEvent.SuggestCommand("/tp @s " + center.getX() + " " + y + " " + center.getZ()))
-                        .withHoverEvent(new HoverEvent.ShowText(Component.translatable("chat.coordinates.tooltip"))));
+                        .withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, "/tp @s " + center.getX() + " " + y + " " + center.getZ()))
+                        .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatable("chat.coordinates.tooltip"))));
         context.getSource().sendSuccess(() -> Component.translatable(key, coordinates, distance), false);
         return distance;
     }
@@ -217,7 +217,7 @@ public class DFTMCommand
             case "grave" ->
             {
                 BlockPos home = HauntSpots.findHome(player);
-                BlockPos grave = GraveDigger.dig(player.level(), home != null ? home : player.blockPosition(), player);
+                BlockPos grave = GraveDigger.dig(player.serverLevel(), home != null ? home : player.blockPosition(), player);
                 if (grave != null) {player.teleportTo(grave.getX() + 0.5D, grave.getY(), grave.getZ() + 0.5D);}
                 happened = grave != null;
             }

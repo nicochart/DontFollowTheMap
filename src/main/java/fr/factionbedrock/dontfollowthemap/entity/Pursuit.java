@@ -1,6 +1,7 @@
 package fr.factionbedrock.dontfollowthemap.entity;
 
 import fr.factionbedrock.dontfollowthemap.haunting.HauntSpots;
+import fr.factionbedrock.dontfollowthemap.mixin.LivingEntityMixin;
 import fr.factionbedrock.dontfollowthemap.util.Facing;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -11,6 +12,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.item.ItemStack;
@@ -57,6 +59,8 @@ public class Pursuit
     public static final double MINING_REACH = 4.5D, HOLE_REACH = 3.0D;
     /** A target this much higher stands on something that can't be walked up (a pillar, a ledge). */
     private static final double ABOVE = 1.5D;
+    /** How much wider than a mob its blows reach: the game's own value in later versions (a player-sized mob reached as far in 1.20.1). */
+    private static final double MELEE_REACH = Math.sqrt(2.04D) - 0.6D;
     private static final double FLOAT_SPEED = 0.15D;
     /** Floating, it lands once on the ground this close to the target (or anywhere it can walk on). */
     private static final double LANDING_DISTANCE = 2.5D;
@@ -100,6 +104,9 @@ public class Pursuit
         return path != null && path.canReach();
     }
 
+    /** Within reach of a blow: its box, this much wider, touches theirs (Mob.isWithinMeleeAttackRange of later versions: 1.20.1 has none). */
+    public static boolean isWithinMeleeAttackRange(Mob mob, LivingEntity target) {return mob.getBoundingBox().inflate(MELEE_REACH, 0.0D, MELEE_REACH).intersects(target.getBoundingBox());}
+
     /** The path to where the target stands, or will land: on the edge of a pillar, their middle may be over the void, and a path to the ground under it is no path to them. */
     @Nullable private static Path pathTo(ServerLevel level, PathfinderMob mob, LivingEntity target)
     {
@@ -137,7 +144,7 @@ public class Pursuit
     public boolean isActive() {return this.unreachableTicks >= UNREACHABLE_TICKS && !(this.longWayRound && this.isStuck()) || this.floating || this.isInLiquid();}
 
     /** Herobrine in water or lava, even shallow (a current would push him back): he goes straight at them, as through the air. */
-    private boolean isInLiquid() {return this.rise == Rise.FLOAT && this.mob.isInLiquid();}
+    private boolean isInLiquid() {return this.rise == Rise.FLOAT && (this.mob.isInWater() || this.mob.isInLava());}
 
     /** No way at all: nothing to mine, nowhere to build, not getting any closer. */
     public boolean isStuck() {return this.idleTicks >= STUCK_TICKS;}
@@ -280,7 +287,7 @@ public class Pursuit
             if (pos.getY() < this.mob.getBlockY() && !targetBelow) {continue;}
             if (isUnder(pos, support)) {continue;}
             VoxelShape shape = level.getBlockState(pos).getCollisionShape(level, pos);
-            if (shape.isEmpty() || !Shapes.joinIsNotEmpty(shape.move(pos), aheadShape, BooleanOp.AND) || !canMine(level, pos)) {continue;}
+            if (shape.isEmpty() || !Shapes.joinIsNotEmpty(shape.move(pos.getX(), pos.getY(), pos.getZ()), aheadShape, BooleanOp.AND) || !canMine(level, pos)) {continue;}
             double inTheWay = Vec3.atCenterOf(pos).subtract(center).dot(direction);
             if (obstacle == null || inTheWay > mostInTheWay)
             {
@@ -386,7 +393,7 @@ public class Pursuit
             this.hold(new ItemStack(Items.COBBLESTONE));
             this.mob.getNavigation().stop();
             this.mob.setDeltaMovement(0.0D, this.mob.getDeltaMovement().y, 0.0D);
-            this.mob.jumpFromGround();
+            ((LivingEntityMixin) this.mob).dontfollowthemap$jumpFromGround();
             this.pillarBase = feet;
             this.idleTicks = 0;
         }

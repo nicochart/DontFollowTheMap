@@ -8,6 +8,8 @@ import fr.factionbedrock.dontfollowthemap.network.HerobrineAppearedPayload;
 import fr.factionbedrock.dontfollowthemap.registry.DFTMEntities;
 import fr.factionbedrock.dontfollowthemap.registry.DFTMSounds;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -19,9 +21,8 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.util.Util;
-import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.BedBlock;
@@ -62,7 +63,7 @@ public class HauntEvents
         Vec3 spot = HauntSpots.findSightingSpot(player, minDistance, minDistance + 14.0D, 20.0D, 75.0D, APART_FROM_OTHERS);
         if (spot == null) {spot = HauntSpots.findSightingSpot(player, minDistance, minDistance + 14.0D, 0.0D, 180.0D, APART_FROM_OTHERS);}
         if (spot == null) {return false;}
-        HerobrineApparitionEntity apparition = HerobrineApparitionEntity.spawn(player.level(), spot, player, HerobrineApparitionEntity.Mode.WATCH, 20 * 90);
+        HerobrineApparitionEntity apparition = HerobrineApparitionEntity.spawn(player.serverLevel(), spot, player, HerobrineApparitionEntity.Mode.WATCH, 20 * 90);
         apparition.setLeavesMap(leavesMap);
         apparition.setFogging(player);
         HauntingData.get(player).sightings++;
@@ -75,7 +76,7 @@ public class HauntEvents
         if (hasActiveApparition(player)) {return false;}
         Vec3 spot = HauntSpots.findSightingSpot(player, 13.0D, 18.0D, 140.0D, 180.0D, APART_FROM_OTHERS);
         if (spot == null) {return false;}
-        HerobrineApparitionEntity.spawn(player.level(), spot, player, HerobrineApparitionEntity.Mode.STALK, HerobrineApparitionEntity.STALK_LIFETIME).setFogging(player);
+        HerobrineApparitionEntity.spawn(player.serverLevel(), spot, player, HerobrineApparitionEntity.Mode.STALK, HerobrineApparitionEntity.STALK_LIFETIME).setFogging(player);
         HauntingData.get(player).sightings++;
         return true;
     }
@@ -91,7 +92,7 @@ public class HauntEvents
      */
     public static boolean tntEnderman(ServerPlayer player)
     {
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         if (hasActiveApparition(player) || !level.getEntitiesOfClass(EndermanDisguiseEntity.class, player.getBoundingBox().inflate(64.0D), enderman -> enderman.isAfter(player)).isEmpty()) {return false;}
         //straight ahead, or a little aside when there is no room there
         for (float turn : new float[] {0.0F, 25.0F, -25.0F, 50.0F, -50.0F})
@@ -165,7 +166,7 @@ public class HauntEvents
                 for (int blow = 0; blow < blows; blow++) {DelayedTasks.schedule(player, 1 + blow * 4, () -> playSoundTo(player, block.getHitSound(), digging, (block.getVolume() + 1.0F) / 8.0F, block.getPitch() * 0.5F));}
                 DelayedTasks.schedule(player, 1 + blows * 4, () -> playSoundTo(player, block.getBreakSound(), digging, (block.getVolume() + 1.0F) / 2.0F, block.getPitch() * 0.8F));
             }
-            case BROKEN_TOOL -> playSoundTo(player, SoundEvents.ITEM_BREAK.value(), behind.add(0.0D, 1.2D, 0.0D), 0.8F, 0.8F + random.nextFloat() * 0.4F);
+            case BROKEN_TOOL -> playSoundTo(player, SoundEvents.ITEM_BREAK, behind.add(0.0D, 1.2D, 0.0D), 0.8F, 0.8F + random.nextFloat() * 0.4F);
         }
         return true;
     }
@@ -179,7 +180,7 @@ public class HauntEvents
     /** Turns some of the torches the player can't see into redstone torches for a while. */
     public static boolean swapTorches(ServerPlayer player, int maxTorches)
     {
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         List<BlockPos> torches = HauntSpots.findBlocks(level, player.blockPosition(), 18, 8, state -> state.is(Blocks.TORCH) || state.is(Blocks.WALL_TORCH));
         TorchSwaps swaps = TorchSwaps.get(level);
         long now = level.getGameTime();
@@ -209,7 +210,7 @@ public class HauntEvents
     {
         BlockPos home = HauntSpots.findHome(player);
         if (home == null) {return false;}
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         RandomSource random = player.getRandom();
         for (int attempt = 0; attempt < 30; attempt++)
         {
@@ -219,7 +220,7 @@ public class HauntEvents
             //the text faces the bed
             float towardsHome = Facing.yawTowards(home.getX() - pos.getX(), home.getZ() - pos.getZ());
             level.setBlock(pos, SignWoods.localSign(level, pos, random, false).defaultBlockState().setValue(StandingSignBlock.ROTATION, RotationSegment.convertToSegment(towardsHome)), Block.UPDATE_ALL);
-            if (level.getBlockEntity(pos) instanceof SignBlockEntity sign) {SignWriter.write(sign, level.registryAccess(), SignWriter.centered(pickMessage(player, random)), false);}
+            if (level.getBlockEntity(pos) instanceof SignBlockEntity sign) {SignWriter.write(sign, SignWriter.centered(pickMessage(player, random)), false);}
             return true;
         }
         return false;
@@ -228,7 +229,7 @@ public class HauntEvents
     private static List<Component> pickMessage(ServerPlayer player, RandomSource random)
     {
         //once in a while, he just says hello
-        if (random.nextInt(8) == 0) {return List.of(Component.translatable("sign.dontfollowthemap.hello"), Component.literal(player.getPlainTextName()));}
+        if (random.nextInt(8) == 0) {return List.of(Component.translatable("sign.dontfollowthemap.hello"), Component.literal(player.getName().getString()));}
         int available = HauntingData.get(player).hasMapBeenDelivered() ? MESSAGE_LINES.length : MESSAGES_BEFORE_MAP;
         int message = random.nextInt(available);
         List<Component> lines = new ArrayList<>();
@@ -244,7 +245,7 @@ public class HauntEvents
     {
         BlockPos home = HauntSpots.findHome(player);
         if (home == null) {return false;}
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         RandomSource random = player.getRandom();
         Build build = Build.values()[random.nextInt(Build.values().length)];
         for (int attempt = 0; attempt < 30; attempt++)
@@ -317,18 +318,18 @@ public class HauntEvents
     /** An animal of one of these kinds, out of the player's sight, on the ground 16 to 40 blocks away, already his. Outdoors only: animals don't come into caves. */
     @Nullable private static Animal bringAnimal(ServerPlayer player, List<PossessableAnimals.Kind<?>> kinds)
     {
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         if (!level.canSeeSky(player.blockPosition().above())) {return null;}
         RandomSource random = player.getRandom();
         for (int attempt = 0; attempt < 20; attempt++)
         {
             BlockPos spot = HauntSpots.findGround(level, player.getBlockX() + HauntSpots.randomOffset(random, 16, 28), player.getBlockZ() + HauntSpots.randomOffset(random, 16, 28), player.getBlockY(), true);
             if (spot == null || !HauntSpots.isHiddenFrom(player, Vec3.atCenterOf(spot.above()))) {continue;}
-            Animal animal = kinds.get(random.nextInt(kinds.size())).plainType().create(level, EntitySpawnReason.EVENT);
+            Animal animal = kinds.get(random.nextInt(kinds.size())).plainType().create(level);
             if (animal == null) {return null;}
-            animal.snapTo(spot.getX() + 0.5D, spot.getY(), spot.getZ() + 0.5D, random.nextFloat() * 360.0F, 0.0F);
-            //the variant of the place, like any animal born there (the first of a group is never a baby)
-            animal.finalizeSpawn(level, level.getCurrentDifficultyAt(spot), EntitySpawnReason.EVENT, null);
+            animal.moveTo(spot.getX() + 0.5D, spot.getY(), spot.getZ() + 0.5D, random.nextFloat() * 360.0F, 0.0F);
+            //set up like any animal born there (a sheep gets its wool color; the first of a group is never a baby)
+            animal.finalizeSpawn(level, level.getCurrentDifficultyAt(spot), MobSpawnType.EVENT, null, null);
             level.addFreshEntity(animal);
             return PossessableAnimals.possess(animal, player);
         }
@@ -339,9 +340,9 @@ public class HauntEvents
     /** Herobrine passes for a player in a lived-in place around the player: next to workstations, in chunks where people spent time. */
     public static boolean imitator(ServerPlayer player)
     {
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         if (!level.getEntitiesOfClass(ImitatorEntity.class, player.getBoundingBox().inflate(128.0D), imitator -> imitator.isImitatingFor(player)).isEmpty()) {return false;}
-        List<BlockPos> workstations = HauntSpots.findBlocks(level, player.blockPosition(), 32, 8, state -> state.is(ImitatorEntity.IMITATED_BLOCKS));
+        ObjectArrayList<BlockPos> workstations = new ObjectArrayList<>(HauntSpots.findBlocks(level, player.blockPosition(), 32, 8, state -> state.is(ImitatorEntity.IMITATED_BLOCKS)));
         workstations.removeIf(pos -> level.getChunkAt(pos).getInhabitedTime() < HauntSpots.MIN_HOME_INHABITED_TIME);
         Util.shuffle(workstations, player.getRandom());
         for (BlockPos workstation : workstations)
@@ -385,7 +386,7 @@ public class HauntEvents
     public static boolean wallUpTunnel(ServerPlayer player, Direction forward)
     {
         if (hasActiveApparition(player)) {return false;}
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         BlockPos feet = player.blockPosition();
         Direction back = forward.getOpposite();
         for (int distance = 1; distance <= WALL_MAX_DISTANCE; distance++)
@@ -417,11 +418,11 @@ public class HauntEvents
         {
             if (!level.getBlockState(around).isCollisionShapeFullBlock(level, around)) {return false;}
         }
-        if (!HauntSpots.isHiddenFrom(player, Vec3.atCenterOf(top)) || !level.getEntitiesOfClass(LivingEntity.class, AABB.encapsulatingFullBlocks(wall, lurk.above())).isEmpty()) {return false;}
+        if (!HauntSpots.isHiddenFrom(player, Vec3.atCenterOf(top)) || !level.getEntitiesOfClass(LivingEntity.class, new AABB(wall).minmax(new AABB(lurk.above()))).isEmpty()) {return false;}
         //nobody on the other side of the wall who would see him from behind
         Vec3 center = Vec3.atCenterOf(wall), eyes = Vec3.atBottomCenterOf(lurk).add(0.0D, 1.27D, 0.0D);
         return level.getPlayers(other -> other != player && !other.isSpectator() && other.distanceToSqr(center) < 32.0D * 32.0D
-                && other.position().subtract(center).dot(forward.getUnitVec3()) < 0.0D && HauntSpots.canSee(level, other.getEyePosition(), eyes)).isEmpty();
+                && other.position().subtract(center).dot(Vec3.atLowerCornerOf(forward.getNormal())) < 0.0D && HauntSpots.canSee(level, other.getEyePosition(), eyes)).isEmpty();
     }
 
     private static BlockState getWallState(BlockPos wall)
@@ -441,7 +442,7 @@ public class HauntEvents
     /** Herobrine appears for an instant where the player just killed something (see roomOnCorpse). */
     public static boolean killApparition(ServerPlayer player, Vec3 corpse)
     {
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         Vec3 spot = roomOnCorpse(level, corpse);
         if (spot == null) {return false;}
         HerobrineApparitionEntity.spawn(level, spot, player, HerobrineApparitionEntity.Mode.FLASH, 22);
@@ -486,7 +487,7 @@ public class HauntEvents
     /** Herobrine stands next to the bed, and the player wakes up. */
     public static boolean bedScare(ServerPlayer player, BlockPos bedHead)
     {
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         BlockState bed = level.getBlockState(bedHead);
         if (!(bed.getBlock() instanceof BedBlock)) {return false;}
         BlockPos spot = findBedside(level, bedHead, bed.getValue(BedBlock.FACING));

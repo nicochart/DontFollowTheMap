@@ -1,16 +1,16 @@
 package fr.factionbedrock.dontfollowthemap.network;
 
 import fr.factionbedrock.dontfollowthemap.DontFollowTheMap;
-import io.netty.buffer.ByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.fabricmc.fabric.api.networking.v1.FabricPacket;
+import net.fabricmc.fabric.api.networking.v1.PacketType;
+import net.minecraft.network.FriendlyByteBuf;
 
 /** Tells a player's client whether they are haunted (past the quiet stage, and not out of reach like a creative player): it plays tricks on them then. */
-public record HauntedPayload(boolean haunted) implements CustomPacketPayload
+public record HauntedPayload(boolean haunted) implements FabricPacket
 {
-    public static final CustomPacketPayload.Type<HauntedPayload> TYPE = new CustomPacketPayload.Type<>(DontFollowTheMap.id("haunted"));
-    public static final StreamCodec<ByteBuf, HauntedPayload> CODEC = ByteBufCodecs.BOOL.map(HauntedPayload::new, HauntedPayload::haunted);
+    public static final PacketType<HauntedPayload> TYPE = PacketType.create(DontFollowTheMap.id("haunted"), buf -> new HauntedPayload(buf.readBoolean()));
 
-    @Override public Type<HauntedPayload> type() {return TYPE;}
+    @Override public void write(FriendlyByteBuf buf) {buf.writeBoolean(this.haunted);}
+
+    @Override public PacketType<HauntedPayload> getType() {return TYPE;}
 }

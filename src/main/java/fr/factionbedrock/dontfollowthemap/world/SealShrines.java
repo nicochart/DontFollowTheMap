@@ -356,7 +356,7 @@ public class SealShrines
         double viewDistance = level.getServer().getPlayerList().getViewDistance() * 16.0D;
         for (ServerPlayer player : level.players())
         {
-            double distance = player.position().distanceTo(marks.getFirst());
+            double distance = player.position().distanceTo(marks.get(0));
             if (distance < WATCH_DISTANCE) {return true;}
             if (distance < viewDistance && marks.stream().anyMatch(mark -> !HauntSpots.isHiddenFrom(player, mark))) {return true;}
         }
@@ -406,7 +406,7 @@ public class SealShrines
     /** What the shrine is made of (its foundation and its buried chest aside). */
     public static boolean isShrineBlock(BlockState state)
     {
-        return isShrineStone(state) || state.is(DFTMBlocks.SEAL) || state.is(Blocks.SOUL_LANTERN) || state.is(Blocks.IRON_CHAIN) || state.is(BlockTags.CANDLES) || state.is(Blocks.DARK_OAK_SIGN);
+        return isShrineStone(state) || state.is(DFTMBlocks.SEAL) || state.is(Blocks.SOUL_LANTERN) || state.is(Blocks.CHAIN) || state.is(BlockTags.CANDLES) || state.is(Blocks.DARK_OAK_SIGN);
     }
 
     /** The top of the ground, and what lies on it (a layer of snow, or nothing). */

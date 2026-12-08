@@ -5,10 +5,11 @@ import fr.factionbedrock.dontfollowthemap.haunting.SealEvents;
 import fr.factionbedrock.dontfollowthemap.registry.DFTMSounds;
 import fr.factionbedrock.dontfollowthemap.util.HauntEffects;
 import fr.factionbedrock.dontfollowthemap.util.Players;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundAnimatePacket;
 import net.minecraft.server.level.ServerBossEvent;
@@ -25,9 +26,11 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
@@ -45,8 +48,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -92,12 +93,14 @@ public class HerobrineEntity extends Monster
         super(type, level);
         this.xpReward = 150;
         this.setPersistenceRequired();
+        //he steps up a whole block (1.20.1 has no attribute for it)
+        this.setMaxUpStep(1.0F);
     }
 
     public static AttributeSupplier.Builder createAttributes()
     {
         return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 240.0D).add(Attributes.ARMOR, 8.0D).add(Attributes.ATTACK_DAMAGE, 8.0D)
-                .add(Attributes.MOVEMENT_SPEED, 0.3D).add(Attributes.FOLLOW_RANGE, 64.0D).add(Attributes.KNOCKBACK_RESISTANCE, 0.9D).add(Attributes.STEP_HEIGHT, 1.0D);
+                .add(Attributes.MOVEMENT_SPEED, 0.3D).add(Attributes.FOLLOW_RANGE, 64.0D).add(Attributes.KNOCKBACK_RESISTANCE, 0.9D);
     }
 
     @Override protected void registerGoals()
@@ -116,9 +119,10 @@ public class HerobrineEntity extends Monster
     @Nullable public BlockPos getSealPos() {return this.sealPos;}
     public int getPhase() {return this.phase;}
 
-    @Override protected void customServerAiStep(ServerLevel level)
+    @Override protected void customServerAiStep()
     {
-        super.customServerAiStep(level);
+        super.customServerAiStep();
+        ServerLevel level = (ServerLevel) this.level();
         this.bossEvent.setProgress(this.getHealth() / this.getMaxHealth());
         this.updatePhase(level);
         this.tickStrikes(level);
@@ -207,7 +211,7 @@ public class HerobrineEntity extends Monster
     }
 
     //walls, pillars, shields
-    private boolean canHit(LivingEntity target) {return this.isWithinMeleeAttackRange(target) && this.getSensing().hasLineOfSight(target);}
+    private boolean canHit(LivingEntity target) {return Pursuit.isWithinMeleeAttackRange(this, target) && this.getSensing().hasLineOfSight(target);}
 
     /** A shield raised against him: out comes his axe, he jumps, and his critical blow knocks the shield aside for a while (as any axe does). */
     private void answerShield(ServerLevel level, LivingEntity target)
@@ -239,8 +243,8 @@ public class HerobrineEntity extends Monster
         if (falling && target.getBoundingBox().distanceToSqr(this.getEyePosition()) <= Pursuit.HOLE_REACH * Pursuit.HOLE_REACH && this.hasLineOfSight(target))
         {
             this.swing(InteractionHand.MAIN_HAND);
-            target.hurtServer(level, this.damageSources().mobAttack(this), CRIT_DAMAGE);
-            level.getChunkSource().sendToTrackingPlayersAndSelf(target, new ClientboundAnimatePacket(target, ClientboundAnimatePacket.CRITICAL_HIT));
+            target.hurt(this.damageSources().mobAttack(this), CRIT_DAMAGE);
+            level.getChunkSource().broadcastAndSend(target, new ClientboundAnimatePacket(target, ClientboundAnimatePacket.CRITICAL_HIT));
             level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.HOSTILE, 1.0F, 1.0F);
         }
         else if (this.critTicks < 4 || !this.onGround()) {return;}
@@ -272,7 +276,7 @@ public class HerobrineEntity extends Monster
             if (this.attackCooldown == 0 && HerobrineEntity.this.pursuit.canHitThrough(target))
             {
                 HerobrineEntity.this.swing(InteractionHand.MAIN_HAND);
-                HerobrineEntity.this.doHurtTarget(level, target);
+                HerobrineEntity.this.doHurtTarget(target);
                 this.attackCooldown = 20;
             }
         }
@@ -336,7 +340,7 @@ public class HerobrineEntity extends Monster
             HauntEffects.lightning(level, strike);
             for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, new net.minecraft.world.phys.AABB(strike, strike).inflate(STRIKE_RADIUS, 3.0D, STRIKE_RADIUS), entity -> entity != this && !(entity instanceof HerobrineApparitionEntity)))
             {
-                victim.hurtServer(level, this.damageSources().indirectMagic(this, this), STRIKE_DAMAGE);
+                victim.hurt(this.damageSources().indirectMagic(this, this), STRIKE_DAMAGE);
             }
         }
         this.pendingStrikes.clear();
@@ -372,26 +376,26 @@ public class HerobrineEntity extends Monster
     }
 
     //combat
-    @Override public boolean hurtServer(ServerLevel level, DamageSource source, float damage)
+    @Override public boolean hurt(DamageSource source, float damage)
     {
-        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {return super.hurtServer(level, source, damage);}
-        if (this.defeated || source.is(DamageTypeTags.IS_FALL) || source.is(DamageTypeTags.IS_DROWNING) || source.is(DamageTypeTags.IS_LIGHTNING)) {return false;}
+        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {return super.hurt(source, damage);}
+        if (!(this.level() instanceof ServerLevel level) || this.defeated || source.is(DamageTypeTags.IS_FALL) || source.is(DamageTypeTags.IS_DROWNING) || source.is(DamageTypeTags.IS_LIGHTNING)) {return false;}
         //arrows often find nothing but smoke, and he shows up behind the archer
         if (source.is(DamageTypeTags.IS_PROJECTILE) && this.random.nextFloat() < 0.4F && source.getEntity() instanceof LivingEntity shooter && this.blinkBehind(level, shooter))
         {
             if (shooter instanceof Player && this.canAttack(shooter)) {this.setTarget(shooter);}
             return false;
         }
-        boolean hurt = super.hurtServer(level, source, damage);
+        boolean hurt = super.hurt(source, damage);
         if (hurt && this.random.nextInt(4) == 0) {this.blinkCooldown = Math.min(this.blinkCooldown, 10);}
         return hurt;
     }
 
-    @Override public boolean doHurtTarget(ServerLevel level, Entity target)
+    @Override public boolean doHurtTarget(Entity target)
     {
-        boolean hit = super.doHurtTarget(level, target);
+        boolean hit = super.doHurtTarget(target);
         //one blow in three puts the lights out for a moment, for everyone in the fight
-        if (hit && this.random.nextInt(3) == 0) {this.darkenArena(level, 60);}
+        if (hit && this.random.nextInt(3) == 0) {this.darkenArena((ServerLevel) this.level(), 60);}
         return hit;
     }
 
@@ -418,7 +422,7 @@ public class HerobrineEntity extends Monster
         if (this.deathTime % 2 == 0) {level.sendParticles(ParticleTypes.WHITE_ASH, this.getX(), this.getY() + 1.0D, this.getZ(), 12, 0.3D, 0.9D, 0.3D, 0.0D);}
         if (this.deathTime >= DEATH_DURATION && !this.isRemoved())
         {
-            level.sendParticles(ColorParticleOption.create(ParticleTypes.FLASH, -1), this.getX(), this.getY() + 1.0D, this.getZ(), 1, 0.0D, 0.0D, 0.0D, 0.0D);
+            level.sendParticles(ParticleTypes.FLASH, this.getX(), this.getY() + 1.0D, this.getZ(), 1, 0.0D, 0.0D, 0.0D, 0.0D);
             level.sendParticles(ParticleTypes.LARGE_SMOKE, this.getX(), this.getY() + 1.0D, this.getZ(), 60, 0.4D, 1.0D, 0.4D, 0.05D);
             this.remove(RemovalReason.KILLED);
         }
@@ -433,13 +437,15 @@ public class HerobrineEntity extends Monster
 
     //no fall hurts him: he drops from anywhere to get to his target
     @Override public int getMaxFallDistance() {return 32;}
+    //a player's eyes (1.20.1 has no eye height in the entity type)
+    @Override protected float getStandingEyeHeight(Pose pose, EntityDimensions dimensions) {return 1.62F;}
     //cobwebs don't hold him back (as they don't hold spiders back: there is no tag for it)
     @Override public void makeStuckInBlock(BlockState state, Vec3 speedMultiplier) {if (!state.is(Blocks.COBWEB)) {super.makeStuckInBlock(state, speedMultiplier);}}
     @Override public boolean isNoGravity() {return this.isDeadOrDying() || super.isNoGravity();}
-    @Override public boolean causeFallDamage(double fallDistance, float damageModifier, DamageSource damageSource) {return false;}
+    @Override public boolean causeFallDamage(float fallDistance, float damageModifier, DamageSource damageSource) {return false;}
     @Override public boolean canBeAffected(MobEffectInstance effect) {return false;}
     @Override public boolean removeWhenFarAway(double distSqr) {return false;}
-    @Override public boolean canBeLeashed() {return false;}
+    @Override public boolean canBeLeashed(Player player) {return false;}
     @Override protected boolean canRide(Entity vehicle) {return false;}
     @Override protected SoundEvent getHurtSound(DamageSource source) {return DFTMSounds.HEROBRINE_HURT;}
     @Override protected SoundEvent getDeathSound() {return DFTMSounds.HEROBRINE_DEATH;}
@@ -463,16 +469,16 @@ public class HerobrineEntity extends Monster
         this.bossEvent.setName(this.getDisplayName());
     }
 
-    @Override protected void addAdditionalSaveData(ValueOutput output)
+    @Override public void addAdditionalSaveData(CompoundTag tag)
     {
-        super.addAdditionalSaveData(output);
-        output.storeNullable("SealPos", BlockPos.CODEC, this.sealPos);
+        super.addAdditionalSaveData(tag);
+        if (this.sealPos != null) {tag.put("SealPos", NbtUtils.writeBlockPos(this.sealPos));}
     }
 
-    @Override protected void readAdditionalSaveData(ValueInput input)
+    @Override public void readAdditionalSaveData(CompoundTag tag)
     {
-        super.readAdditionalSaveData(input);
-        this.sealPos = input.read("SealPos", BlockPos.CODEC).orElse(null);
+        super.readAdditionalSaveData(tag);
+        this.sealPos = tag.contains("SealPos") ? NbtUtils.readBlockPos(tag.getCompound("SealPos")) : null;
         if (this.hasCustomName()) {this.bossEvent.setName(this.getDisplayName());}
     }
 }

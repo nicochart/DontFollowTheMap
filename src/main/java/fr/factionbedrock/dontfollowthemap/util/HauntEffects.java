@@ -4,7 +4,6 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.phys.Vec3;
@@ -22,9 +21,9 @@ public class HauntEffects
     /** A lightning bolt that only shows: no fire, no charged creeper, no damage (what calls it deals its own). */
     public static void lightning(ServerLevel level, Vec3 pos)
     {
-        LightningBolt lightning = EntityType.LIGHTNING_BOLT.create(level, EntitySpawnReason.EVENT);
+        LightningBolt lightning = EntityType.LIGHTNING_BOLT.create(level);
         if (lightning == null) {return;}
-        lightning.snapTo(pos);
+        lightning.moveTo(pos);
         lightning.setVisualOnly(true);
         level.addFreshEntity(lightning);
     }

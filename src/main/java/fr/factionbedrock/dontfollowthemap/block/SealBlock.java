@@ -39,19 +39,26 @@ public class SealBlock extends Block
 
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {builder.add(STATE);}
 
-    @Override protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hitResult)
+    //1.20.1 has one use for both: the item is tried first, then the empty hand (the main one only, as in later versions)
+    @Override public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hitResult)
     {
-        if (state.getValue(STATE) != State.SEALED || !SealMaps.isSealMap(stack)) {return InteractionResult.TRY_WITH_EMPTY_HAND;}
+        InteractionResult result = this.useItemOn(player.getItemInHand(hand), state, level, pos, player);
+        return result == InteractionResult.PASS && hand == InteractionHand.MAIN_HAND ? this.useWithoutItem(state, level, pos, player) : result;
+    }
+
+    private InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player)
+    {
+        if (state.getValue(STATE) != State.SEALED || !SealMaps.isSealMap(stack)) {return InteractionResult.PASS;}
         if (level instanceof ServerLevel serverLevel && player instanceof ServerPlayer serverPlayer)
         {
             //only the seal the map leads to
-            if (!SealShrines.opens(serverLevel, pos, stack)) {return InteractionResult.TRY_WITH_EMPTY_HAND;}
+            if (!SealShrines.opens(serverLevel, pos, stack)) {return InteractionResult.PASS;}
             SealEvents.breakSeal(serverLevel, pos, serverPlayer, stack);
         }
-        return InteractionResult.SUCCESS;
+        return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult)
+    private InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player)
     {
         if (level instanceof ServerLevel serverLevel && player instanceof ServerPlayer serverPlayer)
         {
@@ -66,7 +73,7 @@ public class SealBlock extends Block
                 case SHATTERED -> serverPlayer.displayClientMessage(Component.translatable("block.dontfollowthemap.seal.shattered"), true);
             }
         }
-        return InteractionResult.SUCCESS;
+        return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
     @Override public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random)

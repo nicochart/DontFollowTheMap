@@ -1,17 +1,19 @@
 package fr.factionbedrock.dontfollowthemap.client;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.factionbedrock.dontfollowthemap.util.Facing;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.debug.DebugScreenEntries;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gizmos.GizmoStyle;
-import net.minecraft.gizmos.Gizmos;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -50,7 +52,7 @@ public class FakeHitboxes
     {
         LocalPlayer player = minecraft.player;
         ClientLevel level = minecraft.level;
-        if (player == null || level == null || !ClientHaunting.isHaunted() || !minecraft.debugEntries.isCurrentlyEnabled(DebugScreenEntries.ENTITY_HITBOXES))
+        if (player == null || level == null || !ClientHaunting.isHaunted() || !areHitboxesShown(minecraft))
         {
             FAKES.clear();
             return;
@@ -136,19 +138,30 @@ public class FakeHitboxes
         return null;
     }
 
-    /** While the hitboxes are drawn (EntityHitboxDebugRendererMixin): theirs, drawn just like the real ones. */
-    public static void emit(float partialTicks)
+    /** Whether the hitboxes are drawn (F3 + B), as the game decides for the real ones. */
+    private static boolean areHitboxesShown(Minecraft minecraft) {return minecraft.getEntityRenderDispatcher().shouldRenderHitBoxes() && !minecraft.showOnlyReducedInfo();}
+
+    /** Once the entities are drawn, with their hitboxes: theirs, drawn just like the real ones (EntityRenderDispatcher.renderHitbox). */
+    public static void render(WorldRenderContext context)
     {
+        MultiBufferSource buffers = context.consumers();
+        if (FAKES.isEmpty() || buffers == null || !areHitboxesShown(Minecraft.getInstance())) {return;}
+        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        PoseStack poseStack = context.matrixStack();
+        Vec3 camera = context.camera().getPosition();
         for (Fake fake : FAKES)
         {
-            Vec3 feet = fake.previous.lerp(fake.position, partialTicks);
+            Vec3 feet = fake.previous.lerp(fake.position, context.tickDelta());
             float halfWidth = fake.size[0] / 2.0F, eyeHeight = fake.size[2];
-            AABB box = new AABB(feet.x - halfWidth, feet.y, feet.z - halfWidth, feet.x + halfWidth, feet.y + fake.size[1], feet.z + halfWidth);
-            Gizmos.cuboid(box, GizmoStyle.stroke(-1));
-            Gizmos.point(feet, -1, 2.0F);
-            Gizmos.cuboid(new AABB(box.minX, box.minY + eyeHeight - 0.01D, box.minZ, box.maxX, box.minY + eyeHeight + 0.01D, box.maxZ), GizmoStyle.stroke(-65536));
-            Vec3 eyes = feet.add(0.0D, eyeHeight, 0.0D);
-            Gizmos.arrow(eyes, eyes.add(Vec3.directionFromRotation(0.0F, fake.yaw).scale(2.0D)), -16776961);
+            Vec3 look = Vec3.directionFromRotation(0.0F, fake.yaw);
+            poseStack.pushPose();
+            poseStack.translate(feet.x - camera.x, feet.y - camera.y, feet.z - camera.z);
+            LevelRenderer.renderLineBox(poseStack, lines, -halfWidth, 0.0D, -halfWidth, halfWidth, fake.size[1], halfWidth, 1.0F, 1.0F, 1.0F, 1.0F);
+            LevelRenderer.renderLineBox(poseStack, lines, -halfWidth, eyeHeight - 0.01F, -halfWidth, halfWidth, eyeHeight + 0.01F, halfWidth, 1.0F, 0.0F, 0.0F, 1.0F);
+            PoseStack.Pose pose = poseStack.last();
+            lines.vertex(pose.pose(), 0.0F, eyeHeight, 0.0F).color(0, 0, 255, 255).normal(pose.normal(), (float) look.x, (float) look.y, (float) look.z).endVertex();
+            lines.vertex(pose.pose(), (float) look.x * 2.0F, eyeHeight, (float) look.z * 2.0F).color(0, 0, 255, 255).normal(pose.normal(), (float) look.x, (float) look.y, (float) look.z).endVertex();
+            poseStack.popPose();
         }
     }
 }

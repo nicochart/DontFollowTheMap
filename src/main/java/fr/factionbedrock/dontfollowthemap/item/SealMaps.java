@@ -4,9 +4,10 @@ import fr.factionbedrock.dontfollowthemap.haunting.DelayedTasks;
 import fr.factionbedrock.dontfollowthemap.world.SealShrines;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -18,14 +19,9 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.MapItem;
-import net.minecraft.world.item.Rarity;
-import net.minecraft.world.item.component.CustomData;
-import net.minecraft.world.item.component.ItemLore;
-import net.minecraft.world.level.saveddata.maps.MapDecorationTypes;
+import net.minecraft.world.level.saveddata.maps.MapDecoration;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import org.jetbrains.annotations.Nullable;
-
-import java.util.List;
 
 /**
  * The map Herobrine leaves behind: a vanilla explorer map leading to the seal shrine (see {@link SealShrines}).
@@ -40,16 +36,15 @@ public class SealMaps
 
     public static boolean isSealMap(ItemStack stack)
     {
-        if (!stack.is(Items.FILLED_MAP)) {return false;}
-        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
-        return data != null && data.copyTag().getBooleanOr(MARKER, false);
+        CompoundTag tag = stack.getTag();
+        return stack.is(Items.FILLED_MAP) && tag != null && tag.getBoolean(MARKER);
     }
 
     /** The shrine a seal map leads to (0 for the maps of the shrines that were part of the world, before they were built on demand). */
     public static int shrineId(ItemStack map)
     {
-        CustomData data = map.get(DataComponents.CUSTOM_DATA);
-        return data == null ? 0 : data.copyTag().getIntOr(SHRINE, 0);
+        CompoundTag tag = map.getTag();
+        return tag == null ? 0 : tag.getInt(SHRINE);
     }
 
     /** A seal map whose shrine has fallen into ruins. */
@@ -65,7 +60,7 @@ public class SealMaps
     @Nullable public static ItemStack create(ServerLevel level, BlockPos origin)
     {
         ServerLevel overworld = level.getServer().overworld();
-        SealShrines.Shrine shrine = SealShrines.activeOrPlan(overworld, level == overworld ? origin : overworld.getRespawnData().globalPos().pos());
+        SealShrines.Shrine shrine = SealShrines.activeOrPlan(overworld, level == overworld ? origin : overworld.getSharedSpawnPos());
         return shrine == null ? null : create(overworld, shrine);
     }
 
@@ -74,14 +69,15 @@ public class SealMaps
         BlockPos center = shrine.center();
         ItemStack map = MapItem.create(overworld, center.getX(), center.getZ(), (byte) 2, true, true);
         MapItem.renderBiomePreviewMap(overworld, map);
-        MapItemSavedData.addTargetDecoration(map, center, "+", MapDecorationTypes.RED_X);
-        CompoundTag tag = new CompoundTag();
+        MapItemSavedData.addTargetDecoration(map, center, "+", MapDecoration.Type.RED_X);
+        CompoundTag tag = map.getOrCreateTag();
         tag.putBoolean(MARKER, true);
         tag.putInt(SHRINE, shrine.id());
-        map.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
-        map.set(DataComponents.ITEM_NAME, Component.translatable("item.dontfollowthemap.seal_map"));
-        map.set(DataComponents.RARITY, Rarity.RARE);
-        map.set(DataComponents.LORE, new ItemLore(List.of(Component.translatable("item.dontfollowthemap.seal_map.lore").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC))));
+        //1.20.1 has no item name nor rarity of a stack: a custom name, rare-colored and not in italics like one given at an anvil
+        map.setHoverName(Component.translatable("item.dontfollowthemap.seal_map").withStyle(style -> style.withColor(ChatFormatting.AQUA).withItalic(false)));
+        ListTag lore = new ListTag();
+        lore.add(StringTag.valueOf(Component.Serializer.toJson(Component.translatable("item.dontfollowthemap.seal_map.lore").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC))));
+        map.getOrCreateTagElement(ItemStack.TAG_DISPLAY).put(ItemStack.TAG_LORE, lore);
         return map;
     }
 
@@ -96,7 +92,7 @@ public class SealMaps
             inventory.setItem(slot, ItemStack.EMPTY);
             //thrown from their hand, but not counted in their statistics as an item they dropped
             ItemEntity item = player.drop(stack, false, false);
-            if (item != null) {item.setThrower(player);}
+            if (item != null) {item.setThrower(player.getUUID());}
         }
     }
 
@@ -105,7 +101,7 @@ public class SealMaps
     {
         if (!(item.level() instanceof ServerLevel level) || !isWorthless(level.getServer(), item.getItem())) {return;}
         item.setNeverPickUp();
-        DelayedTasks.schedule(BURN_DELAY, () -> {if (!item.isRemoved()) {item.igniteForTicks(BURN_TICKS + 20);}});
+        DelayedTasks.schedule(BURN_DELAY, () -> {if (!item.isRemoved()) {item.setRemainingFireTicks(BURN_TICKS + 20);}});
         DelayedTasks.schedule(BURN_DELAY + BURN_TICKS, () ->
         {
             if (item.isRemoved() || !(item.level() instanceof ServerLevel itemLevel)) {return;}

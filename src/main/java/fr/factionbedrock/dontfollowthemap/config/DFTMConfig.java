@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
 import fr.factionbedrock.dontfollowthemap.DontFollowTheMap;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.util.Mth;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -29,7 +30,7 @@ public class DFTMConfig
     public double eventFrequency = 1.0D;
 
     //client
-    /** The title screen's panorama: the mod's own (the game's, with what shouldn't be there), or the game's (mixin/CubeMapTextureMixin). */
+    /** The title screen's panorama: the mod's own (the game's, with what shouldn't be there), or the game's (mixin/CubeMapMixin). */
     public boolean customTitleScreenPanorama = true;
 
     //progression
@@ -53,7 +54,7 @@ public class DFTMConfig
     public boolean possessedPigs = true;
     public boolean possessedChickens = true;
     public boolean imitators = true;
-    /** Herobrine as an enderman with a TNT, in front of a haunted or hunted player (mostly at home): lit TNT breaks blocks as the game rules allow (tnt_explodes). */
+    /** Herobrine as an enderman with a TNT, in front of a haunted or hunted player (mostly at home): lit TNT breaks what TNT breaks (1.20.1 has no game rule against it). */
     public boolean tntEndermen = true;
     public boolean thief = true;
     public double thiefChance = 0.03D;
@@ -87,16 +88,16 @@ public class DFTMConfig
 
     private DFTMConfig sanitized()
     {
-        this.eventFrequency = Math.clamp(this.eventFrequency, 0.1D, 10.0D);
+        this.eventFrequency = Mth.clamp(this.eventFrequency, 0.1D, 10.0D);
         this.graceDays = Math.max(0.0D, this.graceDays);
         this.mapDays = Math.max(this.graceDays, this.mapDays);
         this.escalationDays = Math.max(0.0D, this.escalationDays);
         this.peaceDaysAfterDefeat = Math.max(0.0D, this.peaceDaysAfterDefeat);
-        this.killApparitionChance = Math.clamp(this.killApparitionChance, 0.0D, 1.0D);
-        this.bedScareChance = Math.clamp(this.bedScareChance, 0.0D, 1.0D);
-        this.thiefChance = Math.clamp(this.thiefChance, 0.0D, 1.0D);
-        this.tunnelChance = Math.clamp(this.tunnelChance, 0.0D, 1.0D);
-        this.graveChance = Math.clamp(this.graveChance, 0.0D, 1.0D);
+        this.killApparitionChance = Mth.clamp(this.killApparitionChance, 0.0D, 1.0D);
+        this.bedScareChance = Mth.clamp(this.bedScareChance, 0.0D, 1.0D);
+        this.thiefChance = Mth.clamp(this.thiefChance, 0.0D, 1.0D);
+        this.tunnelChance = Mth.clamp(this.tunnelChance, 0.0D, 1.0D);
+        this.graveChance = Mth.clamp(this.graveChance, 0.0D, 1.0D);
         return this;
     }
 }

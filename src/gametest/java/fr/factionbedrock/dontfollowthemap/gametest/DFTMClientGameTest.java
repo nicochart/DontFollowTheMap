@@ -1,6 +1,5 @@
 package fr.factionbedrock.dontfollowthemap.gametest;
 
-import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import fr.factionbedrock.dontfollowthemap.DontFollowTheMap;
 import fr.factionbedrock.dontfollowthemap.client.ClientHaunting;
@@ -20,21 +19,17 @@ import fr.factionbedrock.dontfollowthemap.haunting.SealEvents;
 import fr.factionbedrock.dontfollowthemap.item.SealMaps;
 import fr.factionbedrock.dontfollowthemap.registry.DFTMBlocks;
 import fr.factionbedrock.dontfollowthemap.registry.DFTMEntities;
+import fr.factionbedrock.dontfollowthemap.gametest.mixin.CubeMapMixin;
 import fr.factionbedrock.dontfollowthemap.world.SealShrines;
-import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
-import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
-import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
-import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.api.ClientModInitializer;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
-import net.minecraft.client.gui.components.debug.DebugEntryPosition;
-import net.minecraft.client.gui.components.debug.DebugScreenDisplayer;
-import net.minecraft.client.gui.components.debug.DebugScreenEntries;
-import net.minecraft.client.renderer.texture.CubeMapTexture;
-import net.minecraft.client.renderer.texture.TextureContents;
+import net.minecraft.client.gui.components.DebugScreenOverlay;
+import net.minecraft.client.renderer.CubeMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -48,10 +43,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Predicate;
@@ -60,9 +51,12 @@ import java.util.function.Predicate;
  * Client game test: ./gradlew runClientGameTest
  * Renders everything the mod adds and saves screenshots into build/run/clientGameTest/screenshots.
  */
-public class DFTMClientGameTest implements FabricClientGameTest
+public class DFTMClientGameTest implements ClientModInitializer
 {
-    @Override public void runTest(ClientGameTestContext context)
+    //only when Loom runs the client game test, as Fabric's own API does (1.20.1's has none: see ClientGameTestContext)
+    @Override public void onInitializeClient() {if (System.getProperty("fabric.client.gametest") != null) {ClientGameTestContext.start(this::runTest);}}
+
+    public void runTest(ClientGameTestContext context)
     {
         //the title screen's panorama is the mod's own: Herobrine stands in its fourth face
         context.runOnClient(client -> check(panoramaFaceIsTheMods(client, 3), "The title screen must show the mod's panorama"));
@@ -96,13 +90,13 @@ public class DFTMClientGameTest implements FabricClientGameTest
             context.waitTicks(15);
             context.runOnClient(client -> check(!HerobrineSounds.isFightMusicOn(), "The fight music must stop once he is gone"));
 
-            //each plain animal (left) next to its possessed twin (right): they must look exactly the same, wool, variant and saddle included
+            //each plain animal (left) next to its possessed twin (right): they must look exactly the same, wool and saddle included
             server.runCommand("time set noon");
             summonAnimals(server, 0.9D, "plain");
             summonAnimals(server, -0.9D, "possess");
             server.runOnServer(minecraftServer ->
             {
-                ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
+                ServerPlayer player = minecraftServer.getPlayerList().getPlayers().get(0);
                 minecraftServer.overworld().getEntitiesOfClass(Animal.class, new AABB(-9.0D, -61.0D, 7.0D, 9.0D, -57.0D, 10.0D), animal -> animal.getTags().contains("possess"))
                         .forEach(animal -> PossessableAnimals.possess(animal, player));
             });
@@ -129,7 +123,7 @@ public class DFTMClientGameTest implements FabricClientGameTest
             //an apparition watching from afar
             server.runOnServer(minecraftServer ->
             {
-                ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
+                ServerPlayer player = minecraftServer.getPlayerList().getPlayers().get(0);
                 HerobrineApparitionEntity.spawn(minecraftServer.overworld(), new Vec3(2.5D, -60.0D, 18.5D), player, HerobrineApparitionEntity.Mode.WATCH, 600);
             });
             context.waitTicks(10);
@@ -141,19 +135,19 @@ public class DFTMClientGameTest implements FabricClientGameTest
                 check(HerobrineSounds.isAmbienceOn(), "Close to him, the player must hear his ambience");
                 check(HerobrineSounds.presence() > 0.8F, "Close to him and looking at him, the player must feel him fully (" + HerobrineSounds.presence() + ")");
                 check(HauntedScreen.isDrawn(), "Seeing him, the screen must turn into an old film");
-                check(ScrambledCoordinates.isActive() && !positionLines(client).getFirst().equals(realPosition(client)), "With him around, the debug screen must lie about where the player is");
-                client.debugEntries.toggleDebugOverlay();
+                check(ScrambledCoordinates.isActive() && !positionLines(client).get(0).equals(realPosition(client)), "With him around, the debug screen must lie about where the player is");
+                client.options.renderDebug = !client.options.renderDebug;
             });
             context.waitTicks(2);
             context.takeScreenshot("dftm_debug_coordinates");
-            context.runOnClient(client -> client.debugEntries.toggleDebugOverlay());
+            context.runOnClient(client -> client.options.renderDebug = !client.options.renderDebug);
             discardEverythingButPlayers(server);
 
             //from afar: neither heard nor seen while he stands far behind the player; heard as soon as they look at him,
             //but seen only right where they look, not in the corner of their eye; looking away is enough for the screen effect to go
             server.runOnServer(minecraftServer ->
             {
-                ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
+                ServerPlayer player = minecraftServer.getPlayerList().getPlayers().get(0);
                 HerobrineApparitionEntity.spawn(minecraftServer.overworld(), new Vec3(0.5D, -60.0D, -39.5D), player, HerobrineApparitionEntity.Mode.WATCH, 600);
             });
             context.waitTicks(15);
@@ -188,7 +182,7 @@ public class DFTMClientGameTest implements FabricClientGameTest
             //once seen, turning their back on him is not enough for the screen effect to go
             server.runOnServer(minecraftServer ->
             {
-                ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
+                ServerPlayer player = minecraftServer.getPlayerList().getPlayers().get(0);
                 HerobrineApparitionEntity.spawn(minecraftServer.overworld(), new Vec3(0.5D, -60.0D, -11.5D), player, HerobrineApparitionEntity.Mode.WATCH, 600);
             });
             context.waitTicks(15);
@@ -207,12 +201,12 @@ public class DFTMClientGameTest implements FabricClientGameTest
             context.runOnClient(client -> check(HauntedScreen.strength() > 0.5F, "Close, turning away from him must not stop the screen effect (" + HauntedScreen.strength() + ")"));
             discardEverythingButPlayers(server);
             context.waitTicks(15);
-            context.runOnClient(client -> check(!ScrambledCoordinates.isActive() && positionLines(client).getFirst().equals(realPosition(client)), "With nothing of his around, the debug screen must tell the truth"));
+            context.runOnClient(client -> check(!ScrambledCoordinates.isActive() && positionLines(client).get(0).equals(realPosition(client)), "With nothing of his around, the debug screen must tell the truth"));
 
             //a sighting: while he watches from afar, the player's fog slowly thickens, as during a stalk; it lifts once he is gone
             server.runOnServer(minecraftServer ->
             {
-                if (!HauntEvents.sighting(minecraftServer.getPlayerList().getPlayers().getFirst(), HauntingData.HUNTED, false)) {throw new AssertionError("The sighting must find room around the player");}
+                if (!HauntEvents.sighting(minecraftServer.getPlayerList().getPlayers().get(0), HauntingData.HUNTED, false)) {throw new AssertionError("The sighting must find room around the player");}
             });
             context.waitTicks(20 * 3);
             context.runOnClient(client -> check(HerobrineFog.amount() > 0.1F, "While he watches from afar, the fog must thicken (" + HerobrineFog.amount() + ")"));
@@ -226,7 +220,7 @@ public class DFTMClientGameTest implements FabricClientGameTest
             server.runCommand("effect give @a minecraft:resistance 60 4 true");
             server.runOnServer(minecraftServer ->
             {
-                if (!HauntEvents.stalk(minecraftServer.getPlayerList().getPlayers().getFirst())) {throw new AssertionError("The stalk must find room behind the player");}
+                if (!HauntEvents.stalk(minecraftServer.getPlayerList().getPlayers().get(0))) {throw new AssertionError("The stalk must find room behind the player");}
             });
             context.waitTicks(20);
             context.takeScreenshot("dftm_stalk_start");
@@ -251,7 +245,7 @@ public class DFTMClientGameTest implements FabricClientGameTest
             //right in front of the player: their client tells the server that it is seen (it runs at them then), and that it is not once they turn away
             server.runOnServer(minecraftServer ->
             {
-                ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
+                ServerPlayer player = minecraftServer.getPlayerList().getPlayers().get(0);
                 HerobrineApparitionEntity.spawn(minecraftServer.overworld(), new Vec3(0.5D, -60.0D, -11.5D), player, HerobrineApparitionEntity.Mode.STALK, 200).setFogging(player);
             });
             context.waitTicks(10);
@@ -271,7 +265,7 @@ public class DFTMClientGameTest implements FabricClientGameTest
             server.runCommand("tp @a 0.5 -60 0.5 0 0");
             server.runOnServer(minecraftServer ->
             {
-                ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
+                ServerPlayer player = minecraftServer.getPlayerList().getPlayers().get(0);
                 HerobrineApparitionEntity.spawn(minecraftServer.overworld(), new Vec3(0.5D, -60.0D, 6.5D), player, HerobrineApparitionEntity.Mode.STALK, 20 * 60).setFogging(player);
             });
             context.waitFor(client -> clientStalker(client, stalker -> stalker.getMainHandItem().is(Items.DIAMOND_PICKAXE)), 20 * 15);
@@ -286,7 +280,7 @@ public class DFTMClientGameTest implements FabricClientGameTest
             server.runCommand("tp @a 0.5 -51 0.9 0 85");
             server.runOnServer(minecraftServer ->
             {
-                ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
+                ServerPlayer player = minecraftServer.getPlayerList().getPlayers().get(0);
                 HerobrineApparitionEntity.spawn(minecraftServer.overworld(), new Vec3(0.5D, -60.0D, 5.5D), player, HerobrineApparitionEntity.Mode.STALK, 20 * 60).setFogging(player);
             });
             context.waitFor(client -> clientStalker(client, stalker -> stalker.isNoGravity() && stalker.getMainHandItem().is(Items.DIAMOND_PICKAXE)), 20 * 15);
@@ -298,7 +292,7 @@ public class DFTMClientGameTest implements FabricClientGameTest
             server.runCommand("tp @a 0.5 -60 0.5 0 0");
             server.runOnServer(minecraftServer ->
             {
-                ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
+                ServerPlayer player = minecraftServer.getPlayerList().getPlayers().get(0);
                 HerobrineApparitionEntity stalker = HerobrineApparitionEntity.spawn(minecraftServer.overworld(), new Vec3(0.5D, -60.0D, -6.5D), player, HerobrineApparitionEntity.Mode.STALK, 20 * 60);
                 stalker.setFogging(player);
                 check(stalker.blinkAhead(minecraftServer.overworld(), player, new Vec3(0.0D, 0.0D, 1.0D), true), "There must be room for him ahead of the player");
@@ -310,7 +304,7 @@ public class DFTMClientGameTest implements FabricClientGameTest
             server.runCommand("fill -2 -60 4 3 -59 10 minecraft:air replace minecraft:cobweb");
             //Herobrine as an enderman, a TNT in its hands, right in front of the player; then himself, flint and steel in hand
             server.runCommand("tp @a 0.5 -60 0.5 0 0");
-            server.runOnServer(minecraftServer -> check(HauntEvents.tntEnderman(minecraftServer.getPlayerList().getPlayers().getFirst()), "There must be room for the enderman in front of the player"));
+            server.runOnServer(minecraftServer -> check(HauntEvents.tntEnderman(minecraftServer.getPlayerList().getPlayers().get(0)), "There must be room for the enderman in front of the player"));
             context.waitTicks(10);
             context.takeScreenshot("dftm_tnt_enderman");
             context.waitFor(client -> clientStalker(client, herobrine -> herobrine.getMainHandItem().is(Items.FLINT_AND_STEEL)), 20 * 8);
@@ -326,7 +320,7 @@ public class DFTMClientGameTest implements FabricClientGameTest
             context.runOnClient(client -> check(HauntedScreen.strength() == 0.0F, "With him gone for a while, the screen effect must be over"));
             server.runOnServer(minecraftServer ->
             {
-                ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
+                ServerPlayer player = minecraftServer.getPlayerList().getPlayers().get(0);
                 if (!HauntEvents.killApparition(player, player.position().add(0.0D, 0.0D, -4.0D))) {throw new AssertionError("He must appear on the corpse");}
             });
             context.waitTicks(2);
@@ -343,19 +337,19 @@ public class DFTMClientGameTest implements FabricClientGameTest
             server.runCommand("tp @a 0.5 -60 0.5 0 15");
             server.runOnServer(minecraftServer ->
             {
-                ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
+                ServerPlayer player = minecraftServer.getPlayerList().getPlayers().get(0);
                 ImitatorEntity.spawn(minecraftServer.overworld(), new BlockPos(0, -60, 5), player, List.of(new BlockPos(1, -60, 5), new BlockPos(-1, -60, 5)));
             });
             context.waitTicks(30);
             context.takeScreenshot("dftm_imitator");
-            server.runOnServer(minecraftServer -> imitator(minecraftServer).disguiseAs(minecraftServer.getPlayerList().getPlayers().getFirst()));
+            server.runOnServer(minecraftServer -> imitator(minecraftServer).disguiseAs(minecraftServer.getPlayerList().getPlayers().get(0)));
             context.waitTicks(10);
             context.takeScreenshot("dftm_imitator_disguised");
             //hit before it had a sword: it stares, then Herobrine comes out of it to strike back
             server.runOnServer(minecraftServer ->
             {
                 ServerLevel level = minecraftServer.overworld();
-                imitator(minecraftServer).hurtServer(level, level.damageSources().playerAttack(minecraftServer.getPlayerList().getPlayers().getFirst()), 1.0F);
+                imitator(minecraftServer).hurt(level.damageSources().playerAttack(minecraftServer.getPlayerList().getPlayers().get(0)), 1.0F);
             });
             context.waitTicks(ImitatorEntity.STARE_TICKS + 3);
             context.takeScreenshot("dftm_imitator_unmasked");
@@ -367,7 +361,7 @@ public class DFTMClientGameTest implements FabricClientGameTest
             server.runCommand("tp @a 0.5 -60 2.5 0 15");
             server.runOnServer(minecraftServer ->
             {
-                ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
+                ServerPlayer player = minecraftServer.getPlayerList().getPlayers().get(0);
                 ImitatorEntity.spawn(minecraftServer.overworld(), new BlockPos(0, -60, 5), player, List.of(new BlockPos(1, -60, 5), new BlockPos(-1, -60, 5)));
             });
             context.waitTicks(80);
@@ -387,7 +381,7 @@ public class DFTMClientGameTest implements FabricClientGameTest
             context.waitTicks(5);
             server.runOnServer(minecraftServer ->
             {
-                if (!HauntEvents.wallUpTunnel(minecraftServer.getPlayerList().getPlayers().getFirst(), Direction.SOUTH)) {throw new AssertionError("The tunnel must be walled up behind the player");}
+                if (!HauntEvents.wallUpTunnel(minecraftServer.getPlayerList().getPlayers().get(0), Direction.SOUTH)) {throw new AssertionError("The tunnel must be walled up behind the player");}
             });
             context.waitTicks(15);
             context.runOnClient(client -> check(HerobrineSounds.isAmbienceOn(), "Behind his wall, close to the player, he must be heard"));
@@ -417,7 +411,7 @@ public class DFTMClientGameTest implements FabricClientGameTest
             //the map, in hand
             server.runOnServer(minecraftServer ->
             {
-                ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
+                ServerPlayer player = minecraftServer.getPlayerList().getPlayers().get(0);
                 player.setItemInHand(InteractionHand.MAIN_HAND, SealMaps.create(minecraftServer.overworld(), player.blockPosition()));
             });
             server.runCommand("tp @a 0.5 -60 0.5 0 60");
@@ -430,7 +424,7 @@ public class DFTMClientGameTest implements FabricClientGameTest
             {
                 ServerLevel level = minecraftServer.overworld();
                 check(level.getBlockState(seal).is(DFTMBlocks.SEAL), "The seal must stand in the middle of the shrine");
-                SealEvents.breakSeal(level, seal, minecraftServer.getPlayerList().getPlayers().getFirst(), SealMaps.create(level, seal));
+                SealEvents.breakSeal(level, seal, minecraftServer.getPlayerList().getPlayers().get(0), SealMaps.create(level, seal));
             });
             context.waitTicks(10);
             server.runOnServer(minecraftServer -> check(SealEvents.findHerobrine(minecraftServer.overworld(), seal) == null, "Herobrine must not be there yet"));
@@ -440,7 +434,7 @@ public class DFTMClientGameTest implements FabricClientGameTest
             context.runOnClient(client -> check(HerobrineSounds.isFightMusicOn(), "The fight music must go on once he is there"));
 
             //defeated: the shrine stands as long as someone sees it, then falls into ruins, and the maps leading to it burn
-            server.runOnServer(minecraftServer -> SealEvents.findHerobrine(minecraftServer.overworld(), seal).kill(minecraftServer.overworld()));
+            server.runOnServer(minecraftServer -> SealEvents.findHerobrine(minecraftServer.overworld(), seal).kill());
             context.waitTicks(HerobrineEntity.DEATH_DURATION + 20);
             server.runOnServer(minecraftServer -> check(minecraftServer.overworld().getBlockState(seal).is(DFTMBlocks.SEAL), "The shrine must stand while the player looks at it"));
             //far away, looking the other way
@@ -449,7 +443,7 @@ public class DFTMClientGameTest implements FabricClientGameTest
             server.runOnServer(minecraftServer ->
             {
                 check(!minecraftServer.overworld().getBlockState(seal).is(DFTMBlocks.SEAL), "Once nobody sees it, the shrine must fall into ruins");
-                check(!SealMaps.hasSealMap(minecraftServer.getPlayerList().getPlayers().getFirst()), "The map leading to it must jump out of the player's inventory");
+                check(!SealMaps.hasSealMap(minecraftServer.getPlayerList().getPlayers().get(0)), "The map leading to it must jump out of the player's inventory");
             });
             context.waitTicks(40);
             context.takeScreenshot("dftm_seal_map_burning");
@@ -469,7 +463,7 @@ public class DFTMClientGameTest implements FabricClientGameTest
                 check(fails(minecraftServer, "dontfollowthemap locate-seal"), "/dontfollowthemap locate-seal must fail while no seal is active");
                 check(!fails(minecraftServer, "dontfollowthemap generate-seal") && !fails(minecraftServer, "dontfollowthemap locate-seal"), "/dontfollowthemap generate-seal must pick a place for a new seal");
                 SealShrines.Shrine planned = SealShrines.get(minecraftServer).active();
-                BlockPos spawn = minecraftServer.overworld().getRespawnData().globalPos().pos();
+                BlockPos spawn = minecraftServer.overworld().getSharedSpawnPos();
                 double distance = Math.sqrt(planned.center().distToLowCornerSqr(spawn.getX(), planned.center().getY(), spawn.getZ()));
                 check(planned.stage() == SealShrines.Stage.PLANNED && distance >= 240.0D && distance <= 510.0D, "The new seal must rise 250 to 500 blocks away, once its place is loaded (" + (int) distance + ")");
                 ItemStack map = SealMaps.create(minecraftServer.overworld(), spawn);
@@ -486,7 +480,7 @@ public class DFTMClientGameTest implements FabricClientGameTest
             context.runOnClient(client ->
             {
                 check(ClientHaunting.isHaunted(), "The server must tell the client that its player is haunted");
-                client.debugEntries.toggleStatus(DebugScreenEntries.ENTITY_HITBOXES);
+                client.getEntityRenderDispatcher().setRenderHitBoxes(!client.getEntityRenderDispatcher().shouldRenderHitBoxes());
             });
             context.waitTicks(10);
             context.runOnClient(client -> check(FakeHitboxes.count() > 0, "Some hitboxes must belong to nothing"));
@@ -497,7 +491,7 @@ public class DFTMClientGameTest implements FabricClientGameTest
             context.waitTicks(5);
             context.runOnClient(client -> grabFrame(client, "dftm_fake_hitboxes_behind.png"));
             context.waitTicks(5);
-            context.runOnClient(client -> client.debugEntries.toggleStatus(DebugScreenEntries.ENTITY_HITBOXES));
+            context.runOnClient(client -> client.getEntityRenderDispatcher().setRenderHitBoxes(!client.getEntityRenderDispatcher().shouldRenderHitBoxes()));
             server.runCommand("gamemode creative @a");
         }
     }
@@ -505,21 +499,14 @@ public class DFTMClientGameTest implements FabricClientGameTest
     /** The last picture the game drew, as the player saw it (screenshots/name in the game directory). */
     private static void grabFrame(Minecraft client, String name)
     {
-        Screenshot.grab(client.gameDirectory, name, client.getMainRenderTarget(), 1, message -> {});
+        Screenshot.grab(client.gameDirectory, name, client.getMainRenderTarget(), message -> {});
     }
 
-    /** The position lines the debug screen (F3) would show right now. */
+    /** The position lines the debug screen (F3) would show right now, among the others of its left side in 1.20.1. */
     private static List<String> positionLines(Minecraft client)
     {
-        List<String> lines = new ArrayList<>();
-        new DebugEntryPosition().display(new DebugScreenDisplayer()
-        {
-            @Override public void addPriorityLine(String line) {lines.add(line);}
-            @Override public void addLine(String line) {lines.add(line);}
-            @Override public void addToGroup(Identifier group, Collection<String> groupLines) {lines.addAll(groupLines);}
-            @Override public void addToGroup(Identifier group, String line) {lines.add(line);}
-        }, client.level, null, null);
-        return lines;
+        List<String> lines = new DebugScreenOverlay(client) {List<String> gameInformation() {return this.getGameInformation();}}.gameInformation();
+        return lines.stream().filter(line -> line.startsWith("XYZ:") || line.startsWith("Block:") || line.startsWith("Chunk:")).toList();
     }
 
     private static String realPosition(Minecraft client)
@@ -539,38 +526,26 @@ public class DFTMClientGameTest implements FabricClientGameTest
         catch (CommandSyntaxException e) {return true;}
     }
 
-    /** A red sheep, a warm cow, a cold saddled pig and a cold chicken in a row 8 blocks ahead, facing the player, each shifted by offsetX. */
+    /** A red sheep, a cow, a saddled pig and a chicken in a row 8 blocks ahead, facing the player, each shifted by offsetX (1.20.1's cows, pigs and chickens have no variants). */
     private static void summonAnimals(TestServerContext server, double offsetX, String tag)
     {
-        summon(server, "sheep", 6.0D + offsetX, tag, "Color:14b");
-        summon(server, "cow", 2.0D + offsetX, tag, "variant:\"minecraft:warm\"");
-        summon(server, "pig", -2.0D + offsetX, tag, "variant:\"minecraft:cold\",equipment:{saddle:{id:\"minecraft:saddle\",count:1}}");
-        summon(server, "chicken", -6.0D + offsetX, tag, "variant:\"minecraft:cold\"");
+        summon(server, "sheep", 6.0D + offsetX, tag, ",Color:14b");
+        summon(server, "cow", 2.0D + offsetX, tag, "");
+        summon(server, "pig", -2.0D + offsetX, tag, ",Saddle:1b");
+        summon(server, "chicken", -6.0D + offsetX, tag, "");
     }
 
     private static void summon(TestServerContext server, String animal, double x, String tag, String data)
     {
-        server.runCommand(String.format(Locale.ROOT, "summon minecraft:%s %.1f -60 8.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"%s\"],%s}", animal, x, tag, data));
+        server.runCommand(String.format(Locale.ROOT, "summon minecraft:%s %.1f -60 8.5 {NoAI:1b,Rotation:[180f,0f],Tags:[\"%s\"]%s}", animal, x, tag, data));
     }
 
-    /** The order in which CubeMapTexture stacks the faces of a panorama, each one upside down. */
-    private static final List<Integer> STACKED_FACES = List.of(1, 3, 5, 4, 0, 2);
-
-    /** Whether the title screen's panorama, loaded as the game loads it, has the mod's own image for that face. */
+    /** Whether the title screen's panorama, loaded as the game loads it (its six faces, on each reload), takes that face from the mod. */
     private static boolean panoramaFaceIsTheMods(Minecraft client, int face)
     {
-        try (TextureContents panorama = new CubeMapTexture(Identifier.withDefaultNamespace("textures/gui/title/background/panorama")).loadContents(client.getResourceManager());
-             TextureContents own = TextureContents.load(client.getResourceManager(), DontFollowTheMap.id("textures/gui/title/background/panorama_" + face + ".png")))
-        {
-            NativeImage stacked = panorama.image(), image = own.image();
-            int top = STACKED_FACES.indexOf(face) * image.getHeight();
-            for (int y = 0; y < image.getHeight(); y++)
-            {
-                for (int x = 0; x < image.getWidth(); x++) {if (stacked.getPixel(x, top + image.getHeight() - 1 - y) != image.getPixel(x, y)) {return false;}}
-            }
-            return true;
-        }
-        catch (IOException e) {throw new UncheckedIOException(e);}
+        CubeMap panorama = new CubeMap(new ResourceLocation("textures/gui/title/background/panorama"));
+        panorama.preload(client.getTextureManager(), Util.backgroundExecutor());
+        return ((CubeMapMixin) panorama).dontfollowthemap$getImages()[face].equals(DontFollowTheMap.id("textures/gui/title/background/panorama_" + face + ".png"));
     }
 
     private static void check(boolean condition, String message)
@@ -580,7 +555,7 @@ public class DFTMClientGameTest implements FabricClientGameTest
 
     private static ImitatorEntity imitator(MinecraftServer server)
     {
-        return server.overworld().getEntitiesOfClass(ImitatorEntity.class, new AABB(-16.0D, -64.0D, -16.0D, 16.0D, -50.0D, 16.0D)).getFirst();
+        return server.overworld().getEntitiesOfClass(ImitatorEntity.class, new AABB(-16.0D, -64.0D, -16.0D, 16.0D, -50.0D, 16.0D)).get(0);
     }
 
     /** Whether this client sees a stalker like that. */
@@ -592,7 +567,7 @@ public class DFTMClientGameTest implements FabricClientGameTest
 
     private static HerobrineApparitionEntity stalker(MinecraftServer server)
     {
-        return server.overworld().getEntitiesOfClass(HerobrineApparitionEntity.class, new AABB(-32.0D, -64.0D, -32.0D, 32.0D, -50.0D, 32.0D), apparition -> apparition.getMode() == HerobrineApparitionEntity.Mode.STALK).getFirst();
+        return server.overworld().getEntitiesOfClass(HerobrineApparitionEntity.class, new AABB(-32.0D, -64.0D, -32.0D, 32.0D, -50.0D, 32.0D), apparition -> apparition.getMode() == HerobrineApparitionEntity.Mode.STALK).get(0);
     }
 
     /** Removed, not killed: killing Herobrine would count as defeating him. */

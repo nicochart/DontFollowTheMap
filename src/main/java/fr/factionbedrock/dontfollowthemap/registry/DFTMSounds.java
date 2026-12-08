@@ -3,7 +3,7 @@ package fr.factionbedrock.dontfollowthemap.registry;
 import fr.factionbedrock.dontfollowthemap.DontFollowTheMap;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 
 /** Herobrine's own sounds, then vanilla sound files reshaped (pitch, volume) in assets/dontfollowthemap/sounds.json. */
@@ -36,7 +36,7 @@ public class DFTMSounds
 
     private static SoundEvent register(String name)
     {
-        Identifier id = DontFollowTheMap.id(name);
+        ResourceLocation id = DontFollowTheMap.id(name);
         return Registry.register(BuiltInRegistries.SOUND_EVENT, id, SoundEvent.createVariableRangeEvent(id));
     }
 

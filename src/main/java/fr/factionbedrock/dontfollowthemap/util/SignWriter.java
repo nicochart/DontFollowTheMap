@@ -1,13 +1,11 @@
 package fr.factionbedrock.dontfollowthemap.util;
 
-import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignText;
-import net.minecraft.world.level.storage.TagValueInput;
-import net.minecraft.world.level.storage.TagValueOutput;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -15,7 +13,7 @@ import java.util.List;
 /** Writes waxed (non editable) sign text, both in the world and during world generation. */
 public class SignWriter
 {
-    public static void write(SignBlockEntity sign, HolderLookup.Provider registries, List<Component> lines, boolean glowing)
+    public static void write(SignBlockEntity sign, List<Component> lines, boolean glowing)
     {
         List<Component> messages = new ArrayList<>(lines);
         while (messages.size() < 4) {messages.add(Component.empty());}
@@ -29,10 +27,10 @@ public class SignWriter
         else
         {
             //block entities of chunks being generated have no level yet, and setText would try to notify it
-            TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
-            output.store("front_text", SignText.DIRECT_CODEC, text);
-            output.putBoolean("is_waxed", true);
-            sign.loadCustomOnly(TagValueInput.create(ProblemReporter.DISCARDING, registries, output.buildResult()));
+            CompoundTag tag = new CompoundTag();
+            tag.put("front_text", SignText.DIRECT_CODEC.encodeStart(NbtOps.INSTANCE, text).result().orElseThrow());
+            tag.putBoolean("is_waxed", true);
+            sign.load(tag);
         }
     }
 

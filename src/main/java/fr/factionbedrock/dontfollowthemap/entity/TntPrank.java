@@ -6,7 +6,6 @@ import fr.factionbedrock.dontfollowthemap.registry.DFTMSounds;
 import fr.factionbedrock.dontfollowthemap.util.Facing;
 import fr.factionbedrock.dontfollowthemap.util.HauntEffects;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -31,7 +30,7 @@ public class TntPrank
 {
     public enum Ending
     {
-        /** Nobody touched the TNT: he lights it with a flint and steel, as a player would (so not when the tnt_explodes game rule says no), and he is gone. */
+        /** Nobody touched the TNT: he lights it with a flint and steel, as a player would (1.20.1 has no game rule to keep TNT from going off), and he is gone. */
         LIGHT,
         /** It was broken before he could light it: caught with his flint and steel in hand, he is gone. */
         CAUGHT,
@@ -94,9 +93,10 @@ public class TntPrank
         {
             this.herobrine.swing(InteractionHand.MAIN_HAND);
             level.playSound(null, this.tnt, SoundEvents.FLINTANDSTEEL_USE, SoundSource.BLOCKS, 1.0F, level.getRandom().nextFloat() * 0.4F + 0.8F);
-            //lit as a player lights it (TntBlock.useItemOn): what blows up is up to the game rules, not to mob griefing
-            if (level.getBlockState(this.tnt).is(Blocks.TNT) && TntBlockMixin.dontfollowthemap$prime(level, this.tnt, this.herobrine))
+            //lit as a player lights it (TntBlock.use): it blows up whatever the mob griefing rule says
+            if (level.getBlockState(this.tnt).is(Blocks.TNT))
             {
+                TntBlockMixin.dontfollowthemap$explode(level, this.tnt, this.herobrine);
                 level.setBlock(this.tnt, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL_IMMEDIATE);
             }
         }
@@ -138,7 +138,7 @@ public class TntPrank
             if (this.herobrine.distanceTo(target) > GIVING_DISTANCE) {this.blinkTo(level, target);}
             this.herobrine.getNavigation().stop();
             ItemStack diy = new ItemStack(Items.TNT);
-            diy.set(DataComponents.CUSTOM_NAME, Component.literal("DIY"));
+            diy.setHoverName(Component.literal("DIY"));
             this.hold(diy);
             this.arrivedAt = this.ticks;
             return;

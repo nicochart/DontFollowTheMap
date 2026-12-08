@@ -1,14 +1,14 @@
 package fr.factionbedrock.dontfollowthemap.client;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import fr.factionbedrock.dontfollowthemap.entity.HerobrineApparitionEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.fog.FogData;
 import net.minecraft.util.Mth;
 
 /**
  * While Herobrine watches the player from afar (a sighting) or stalks them, their fog slowly thickens up to the boss fight one,
- * then lifts once he is gone. Applied on top of the overworld fog by AtmosphericFogEnvironmentMixin.
+ * then lifts once he is gone. Applied on top of the overworld fog by FogRendererMixin.
  */
 public class HerobrineFog
 {
@@ -42,17 +42,16 @@ public class HerobrineFog
         return false;
     }
 
-    public static void apply(FogData fog, float partialTick)
+    /** On top of the fog the game just set up, for the sky as for the terrain (and the clouds): 1.20.1 only keeps its start and end. */
+    public static void apply(float partialTick)
     {
         float progress = Mth.lerp(partialTick, previousAmount, amount);
         if (progress <= 0.0F) {return;}
         //eased: hardly noticeable at first
         float thickness = progress * progress * (3.0F - 2.0F * progress);
-        float fullEnd = Math.min(fog.environmentalEnd, FULL_FOG_END);
-        fog.environmentalStart = Mth.lerp(thickness, fog.environmentalStart, Math.min(fog.environmentalStart, FULL_FOG_START));
-        fog.environmentalEnd = thicken(fog.environmentalEnd, fullEnd, thickness);
-        fog.skyEnd = thicken(fog.skyEnd, Math.min(fog.skyEnd, fullEnd), thickness);
-        fog.cloudEnd = thicken(fog.cloudEnd, Math.min(fog.cloudEnd, fullEnd), thickness);
+        float start = RenderSystem.getShaderFogStart(), end = RenderSystem.getShaderFogEnd();
+        RenderSystem.setShaderFogStart(Mth.lerp(thickness, start, Math.min(start, FULL_FOG_START)));
+        RenderSystem.setShaderFogEnd(thicken(end, Math.min(end, FULL_FOG_END), thickness));
     }
 
     /** Brings a fog distance closer as a density (1 / distance), so that the fog thickens evenly instead of all at the end. */

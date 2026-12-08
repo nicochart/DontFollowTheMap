@@ -40,11 +40,11 @@ public class ScrambledCoordinates
         active = HerobrineAround.isAnythingWithin(camera, RANGE);
         if (!active) {return;}
         x = Mth.nextDouble(RANDOM, -30000.0D, 30000.0D);
-        y = Mth.nextDouble(RANDOM, minecraft.level.getMinY(), minecraft.level.getMaxY());
+        y = Mth.nextDouble(RANDOM, minecraft.level.getMinBuildHeight(), minecraft.level.getMaxBuildHeight() - 1);
         z = Mth.nextDouble(RANDOM, -30000.0D, 30000.0D);
     }
 
-    /** The position lines of the debug screen (DebugEntryPositionMixin), with the made up place instead of the real one; the other lines stay. */
+    /** The position lines of the debug screen (DebugScreenOverlayMixin), with the made up place instead of the real one; the other lines stay. */
     public static List<String> scramble(Collection<String> lines)
     {
         int blockX = Mth.floor(x), blockY = Mth.floor(y), blockZ = Mth.floor(z);
@@ -53,7 +53,7 @@ public class ScrambledCoordinates
         for (String line : lines)
         {
             if (line.startsWith("XYZ:")) {scrambled.add(String.format(Locale.ROOT, "XYZ: %.3f / %.5f / %.3f", x, y, z));}
-            else if (line.startsWith("Block:")) {scrambled.add(String.format(Locale.ROOT, "Block: %d %d %d", blockX, blockY, blockZ));}
+            else if (line.startsWith("Block:")) {scrambled.add(String.format(Locale.ROOT, "Block: %d %d %d [%d %d %d]", blockX, blockY, blockZ, blockX & 15, blockY & 15, blockZ & 15));}
             else if (line.startsWith("Chunk:"))
             {
                 scrambled.add(String.format(Locale.ROOT, "Chunk: %d %d %d [%d %d in r.%d.%d.mca]", chunk.x, SectionPos.blockToSectionCoord(blockY), chunk.z,
