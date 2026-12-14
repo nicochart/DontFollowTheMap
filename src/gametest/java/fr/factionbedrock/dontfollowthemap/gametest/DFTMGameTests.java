@@ -109,6 +109,8 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.scores.PlayerTeam;
+import net.minecraft.world.scores.Scoreboard;
 import org.jetbrains.annotations.Nullable;
 
 import java.lang.reflect.InvocationTargetException;
@@ -524,6 +526,36 @@ public class DFTMGameTests
     public void possessedChickenKeepsItsEggTimerAndLetsGo(GameTestHelper helper)
     {
         possessionStaresStrikesAndLetsGo(helper, PossessableAnimals.CHICKEN, chicken -> chicken.eggTime = 1000000, chicken -> chicken.eggTime > 999000);
+    }
+
+    //1.20.1's own conversion keeps less than 1.21.11's (see PossessableAnimals.Kind.convert): taken over, then let go, an animal must keep all that 1.21.11's keeps
+    @GameTest
+    public void possessionKeepsTheAnimalAsItWas(GameTestHelper helper)
+    {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = player(helper, 1, 1, 1, 0.0F);
+        Scoreboard scoreboard = level.getScoreboard();
+        PlayerTeam team = scoreboard.getPlayerTeam("flock") != null ? scoreboard.getPlayerTeam("flock") : scoreboard.addPlayerTeam("flock");
+        Sheep sheep = helper.spawn(EntityType.SHEEP, new BlockPos(4, 1, 4));
+        sheep.setDeltaMovement(0.0D, 0.42D, 0.0D);
+        sheep.fallDistance = 2.5F;
+        sheep.yBodyRot = 90.0F;
+        sheep.setLeashedTo(player, true);
+        sheep.addEffect(new MobEffectInstance(MobEffects.LUCK, 20 * 60));
+        sheep.setAge(1234);
+        sheep.addTag("flock");
+        scoreboard.addPlayerToTeam(sheep.getStringUUID(), team);
+        Predicate<Animal> kept = animal -> animal.getDeltaMovement().y == 0.42D && animal.fallDistance == 2.5F && animal.yBodyRot == 90.0F && animal.getLeashHolder() == player
+                && animal.hasEffect(MobEffects.LUCK) && animal.getAge() == 1234 && animal.getTags().contains("flock") && animal.getTeam() == team;
+        Animal possessed = PossessableAnimals.possess(sheep, player);
+        helper.assertTrue(possessed != null && kept.test(possessed), "Taken over, it must keep its motion, its leash, its effects, its age, its tags and its team");
+        PossessableAnimals.SHEEP.release(possessed);
+        List<Sheep> released = level.getEntitiesOfClass(Sheep.class, bounds(helper), animal -> animal.getType() == EntityType.SHEEP);
+        helper.assertTrue(released.size() == 1 && kept.test(released.get(0)), "Let go, it must keep them all as well");
+        released.forEach(Entity::discard);
+        scoreboard.removePlayerTeam(team);
+        removePlayer(player);
+        helper.succeed();
     }
 
     @GameTest(environment = SURVIVAL_PLAYERS, maxTicks = 300, skyAccess = true) @Padding(10)

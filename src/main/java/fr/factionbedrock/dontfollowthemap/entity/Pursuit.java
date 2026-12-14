@@ -59,8 +59,8 @@ public class Pursuit
     public static final double MINING_REACH = 4.5D, HOLE_REACH = 3.0D;
     /** A target this much higher stands on something that can't be walked up (a pillar, a ledge). */
     private static final double ABOVE = 1.5D;
-    /** How much wider than a mob its blows reach: the game's own value in later versions (a player-sized mob reached as far in 1.20.1). */
-    private static final double MELEE_REACH = Math.sqrt(2.04D) - 0.6D;
+    /** How much wider than a mob its blows reach: the game's own value in later versions, from the same floats (a player-sized mob reached as far in 1.20.1). */
+    private static final double MELEE_REACH = Math.sqrt(2.04F) - 0.6F;
     private static final double FLOAT_SPEED = 0.15D;
     /** Floating, it lands once on the ground this close to the target (or anywhere it can walk on). */
     private static final double LANDING_DISTANCE = 2.5D;
@@ -105,7 +105,13 @@ public class Pursuit
     }
 
     /** Within reach of a blow: its box, this much wider, touches theirs (Mob.isWithinMeleeAttackRange of later versions: 1.20.1 has none). */
-    public static boolean isWithinMeleeAttackRange(Mob mob, LivingEntity target) {return mob.getBoundingBox().inflate(MELEE_REACH, 0.0D, MELEE_REACH).intersects(target.getBoundingBox());}
+    public static boolean isWithinMeleeAttackRange(Mob mob, LivingEntity target)
+    {
+        AABB box = mob.getBoundingBox();
+        //riding something, as wide as it too
+        if (mob.getVehicle() != null) {box = box.minmax(mob.getVehicle().getBoundingBox()).setMinY(box.minY).setMaxY(box.maxY);}
+        return box.inflate(MELEE_REACH, 0.0D, MELEE_REACH).intersects(target.getBoundingBox());
+    }
 
     /** The path to where the target stands, or will land: on the edge of a pillar, their middle may be over the void, and a path to the ground under it is no path to them. */
     @Nullable private static Path pathTo(ServerLevel level, PathfinderMob mob, LivingEntity target)

@@ -1,9 +1,12 @@
 package fr.factionbedrock.dontfollowthemap.entity.possessed;
 
 import fr.factionbedrock.dontfollowthemap.config.DFTMConfig;
+import fr.factionbedrock.dontfollowthemap.mixin.LivingEntityMixin;
 import fr.factionbedrock.dontfollowthemap.registry.DFTMEntities;
 import fr.factionbedrock.dontfollowthemap.registry.DFTMSounds;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -14,6 +17,7 @@ import net.minecraft.world.entity.animal.Pig;
 import net.minecraft.world.entity.animal.Sheep;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.scores.PlayerTeam;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
@@ -85,36 +89,55 @@ public class PossessableAnimals
         public void release(Animal possessed) {this.convert(this.animalClass.cast(possessed), this.plainType);}
 
         /**
-         * What Mob.convertTo does (equipment kept), except that this animal's looks are carried over before the new one joins the level:
-         * 1.20.1's convertTo adds it first, and it would show its default looks for a tick.
+         * What 1.21.11's Mob.convertTo does to a single mob, equipment kept (1.20.1's keeps less: neither the motion, the leash, the effects, the age, the tags nor the team),
+         * but for what can't be on these animals or shows nowhere, and the drop chances that 1.20.1 keeps to itself. As there, this animal's looks are carried over
+         * before the new one joins the level (1.20.1's adds it first: it would show its default looks for a tick), and Fabric's conversion event lets other mods
+         * carry over what they attached to it.
          */
         @Nullable private <T extends A> T convert(A from, EntityType<T> type)
         {
             T to = type.create(from.level());
             if (to == null) {return null;}
+            Entity passenger = from.getFirstPassenger(), vehicle = from.getVehicle();
             to.copyPosition(from);
-            to.setBaby(from.isBaby());
-            to.setNoAi(from.isNoAi());
-            if (from.hasCustomName())
-            {
-                to.setCustomName(from.getCustomName());
-                to.setCustomNameVisible(from.isCustomNameVisible());
-            }
-            if (from.isPersistenceRequired()) {to.setPersistenceRequired();}
-            to.setInvulnerable(from.isInvulnerable());
+            to.setDeltaMovement(from.getDeltaMovement());
+            if (passenger != null) {passenger.stopRiding(); passenger.startRiding(to, true);}
+            if (vehicle != null) {from.stopRiding(); to.startRiding(vehicle, true);}
             for (EquipmentSlot slot : EquipmentSlot.values())
             {
                 ItemStack stack = from.getItemBySlot(slot);
                 if (!stack.isEmpty()) {to.setItemSlot(slot, stack.copyAndClear());}
             }
-            this.copy(from, to);
-            from.level().addFreshEntity(to);
-            if (from.isPassenger())
+            to.fallDistance = from.fallDistance;
+            //how long a player's blow still counts (for the experience it drops), not whose it was: as 1.21.11
+            ((LivingEntityMixin) to).dontfollowthemap$setLastHurtByPlayerMemoryTime(((LivingEntityMixin) from).dontfollowthemap$getLastHurtByPlayerMemoryTime());
+            to.yBodyRot = from.yBodyRot;
+            to.setOnGround(from.onGround());
+            if (from.isLeashed()) {to.setLeashedTo(from.getLeashHolder(), true);}
+            from.getActiveEffects().forEach(effect -> to.addEffect(new MobEffectInstance(effect)));
+            //after its effects: 1.20.1's absorption adds up as it starts
+            to.setAbsorptionAmount(from.getAbsorptionAmount());
+            to.setAge(from.getAge());
+            to.setNoAi(from.isNoAi());
+            if (from.isPersistenceRequired()) {to.setPersistenceRequired();}
+            if (from.hasCustomName())
             {
-                Entity vehicle = from.getVehicle();
-                from.stopRiding();
-                to.startRiding(vehicle, true);
+                to.setCustomName(from.getCustomName());
+                to.setCustomNameVisible(from.isCustomNameVisible());
             }
+            to.setInvulnerable(from.isInvulnerable());
+            to.setNoGravity(from.isNoGravity());
+            to.setPortalCooldown(from.getPortalCooldown());
+            to.setSilent(from.isSilent());
+            from.getTags().forEach(to::addTag);
+            if (from.getTeam() instanceof PlayerTeam team)
+            {
+                from.level().getScoreboard().addPlayerToTeam(to.getStringUUID(), team);
+                from.level().getScoreboard().removePlayerFromTeam(from.getStringUUID(), team);
+            }
+            this.copy(from, to);
+            ServerLivingEntityEvents.MOB_CONVERSION.invoker().onConversion(from, to, true);
+            from.level().addFreshEntity(to);
             from.discard();
             return to;
         }
