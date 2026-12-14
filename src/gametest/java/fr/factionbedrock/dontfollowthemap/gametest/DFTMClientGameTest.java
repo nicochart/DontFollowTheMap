@@ -21,7 +21,6 @@ import fr.factionbedrock.dontfollowthemap.registry.DFTMBlocks;
 import fr.factionbedrock.dontfollowthemap.registry.DFTMEntities;
 import fr.factionbedrock.dontfollowthemap.gametest.mixin.CubeMapMixin;
 import fr.factionbedrock.dontfollowthemap.world.SealShrines;
-import net.fabricmc.api.ClientModInitializer;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -51,11 +50,8 @@ import java.util.function.Predicate;
  * Client game test: ./gradlew runClientGameTest
  * Renders everything the mod adds and saves screenshots into build/run/clientGameTest/screenshots.
  */
-public class DFTMClientGameTest implements ClientModInitializer
+public class DFTMClientGameTest
 {
-    //only when Loom runs the client game test, as Fabric's own API does (1.20.1's has none: see ClientGameTestContext)
-    @Override public void onInitializeClient() {if (System.getProperty("fabric.client.gametest") != null) {ClientGameTestContext.start(this::runTest);}}
-
     public void runTest(ClientGameTestContext context)
     {
         //the title screen's panorama is the mod's own: Herobrine stands in its fourth face
@@ -113,7 +109,7 @@ public class DFTMClientGameTest implements ClientModInitializer
             server.runOnServer(minecraftServer ->
             {
                 ServerLevel level = minecraftServer.overworld();
-                if (level.getEntities(DFTMEntities.POSSESSED_COW, entity -> true).size() != 1 || level.getEntities(DFTMEntities.POSSESSED_PIG, entity -> true).size() != 1)
+                if (level.getEntities(DFTMEntities.POSSESSED_COW.get(), entity -> true).size() != 1 || level.getEntities(DFTMEntities.POSSESSED_PIG.get(), entity -> true).size() != 1)
                 {
                     throw new AssertionError("/dontfollowthemap trigger possession must have possessed the cow, then the pig");
                 }
@@ -423,7 +419,7 @@ public class DFTMClientGameTest implements ClientModInitializer
             server.runOnServer(minecraftServer ->
             {
                 ServerLevel level = minecraftServer.overworld();
-                check(level.getBlockState(seal).is(DFTMBlocks.SEAL), "The seal must stand in the middle of the shrine");
+                check(level.getBlockState(seal).is(DFTMBlocks.SEAL.get()), "The seal must stand in the middle of the shrine");
                 SealEvents.breakSeal(level, seal, minecraftServer.getPlayerList().getPlayers().get(0), SealMaps.create(level, seal));
             });
             context.waitTicks(10);
@@ -436,13 +432,13 @@ public class DFTMClientGameTest implements ClientModInitializer
             //defeated: the shrine stands as long as someone sees it, then falls into ruins, and the maps leading to it burn
             server.runOnServer(minecraftServer -> SealEvents.findHerobrine(minecraftServer.overworld(), seal).kill());
             context.waitTicks(HerobrineEntity.DEATH_DURATION + 20);
-            server.runOnServer(minecraftServer -> check(minecraftServer.overworld().getBlockState(seal).is(DFTMBlocks.SEAL), "The shrine must stand while the player looks at it"));
+            server.runOnServer(minecraftServer -> check(minecraftServer.overworld().getBlockState(seal).is(DFTMBlocks.SEAL.get()), "The shrine must stand while the player looks at it"));
             //far away, looking the other way
             server.runCommand("tp @a 0.5 -60 -60 180 0");
             context.waitTicks(25);
             server.runOnServer(minecraftServer ->
             {
-                check(!minecraftServer.overworld().getBlockState(seal).is(DFTMBlocks.SEAL), "Once nobody sees it, the shrine must fall into ruins");
+                check(!minecraftServer.overworld().getBlockState(seal).is(DFTMBlocks.SEAL.get()), "Once nobody sees it, the shrine must fall into ruins");
                 check(!SealMaps.hasSealMap(minecraftServer.getPlayerList().getPlayers().get(0)), "The map leading to it must jump out of the player's inventory");
             });
             context.waitTicks(40);

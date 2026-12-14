@@ -26,12 +26,12 @@ import java.util.List;
 public class HerobrineSounds
 {
     /** A round lasts 14.71 s; the next one starts 13.08 s in (1:35:17 to 1:48:19 on the project). */
-    private static final Loop AMBIENCE = new Loop(DFTMSounds.HEROBRINE_AMBIENT, SoundSource.HOSTILE, 262);
+    private static final Loop AMBIENCE = new Loop(DFTMSounds.HEROBRINE_AMBIENT.get(), SoundSource.HOSTILE, 262);
     /**
      * A round lasts 21.35 s; the next one starts 14.32 s in (0:29:15 to 0:43:23 on the project).
      * A hostile creature's sound, not music: players who turned the game's music off hear it too.
      */
-    private static final Loop FIGHT_MUSIC = new Loop(DFTMSounds.HEROBRINE_FIGHT_MUSIC, SoundSource.HOSTILE, 286);
+    private static final Loop FIGHT_MUSIC = new Loop(DFTMSounds.HEROBRINE_FIGHT_MUSIC.get(), SoundSource.HOSTILE, 286);
     /** Close to him: felt whether the player looks at him or not, fully within the first distance, fading out to the second. */
     private static final double FULL_NEAR_RANGE = 12.0D, NEAR_RANGE = 28.0D;
     /** Looking at him: felt from this far, fully up to the first distance. */

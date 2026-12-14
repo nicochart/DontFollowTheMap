@@ -1,7 +1,9 @@
 {
 	"required": true,
+	"minVersion": "0.8",
 	"package": "fr.factionbedrock.dontfollowthemap.mixin",
 	"compatibilityLevel": "JAVA_17",
+	"refmap": "dontfollowthemap.refmap.json",
 	"mixins": [
 		"LivingEntityMixin",
 		"TntBlockMixin"

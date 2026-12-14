@@ -3,18 +3,17 @@ package fr.factionbedrock.dontfollowthemap.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.factionbedrock.dontfollowthemap.util.Facing;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -142,16 +141,15 @@ public class FakeHitboxes
     private static boolean areHitboxesShown(Minecraft minecraft) {return minecraft.getEntityRenderDispatcher().shouldRenderHitBoxes() && !minecraft.showOnlyReducedInfo();}
 
     /** Once the entities are drawn, with their hitboxes: theirs, drawn just like the real ones (EntityRenderDispatcher.renderHitbox). */
-    public static void render(WorldRenderContext context)
+    public static void render(RenderLevelStageEvent event)
     {
-        MultiBufferSource buffers = context.consumers();
-        if (FAKES.isEmpty() || buffers == null || !areHitboxesShown(Minecraft.getInstance())) {return;}
-        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
-        PoseStack poseStack = context.matrixStack();
-        Vec3 camera = context.camera().getPosition();
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES || FAKES.isEmpty() || !areHitboxesShown(Minecraft.getInstance())) {return;}
+        VertexConsumer lines = Minecraft.getInstance().renderBuffers().bufferSource().getBuffer(RenderType.lines());
+        PoseStack poseStack = event.getPoseStack();
+        Vec3 camera = event.getCamera().getPosition();
         for (Fake fake : FAKES)
         {
-            Vec3 feet = fake.previous.lerp(fake.position, context.tickDelta());
+            Vec3 feet = fake.previous.lerp(fake.position, event.getPartialTick());
             float halfWidth = fake.size[0] / 2.0F, eyeHeight = fake.size[2];
             Vec3 look = Vec3.directionFromRotation(0.0F, fake.yaw);
             poseStack.pushPose();

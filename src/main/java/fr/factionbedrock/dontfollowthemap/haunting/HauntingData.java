@@ -73,7 +73,7 @@ public class HauntingData
         this.stolen = new ArrayList<>(stolen);
     }
 
-    public static HauntingData get(ServerPlayer player) {return player.getAttachedOrCreate(DFTMAttachments.HAUNTING);}
+    public static HauntingData get(ServerPlayer player) {return DFTMAttachments.HAUNTING.get(player);}
 
     public int stage(long now)
     {

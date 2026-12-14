@@ -206,7 +206,7 @@ public class HerobrineEntity extends Monster
         //a new phase starts right away, announced by a scream and smoke
         this.shadeCooldown = 0;
         this.darknessCooldown = 0;
-        level.playSound(null, this.getX(), this.getY(), this.getZ(), DFTMSounds.STING, SoundSource.HOSTILE, 3.0F, 0.7F);
+        level.playSound(null, this.getX(), this.getY(), this.getZ(), DFTMSounds.STING.get(), SoundSource.HOSTILE, 3.0F, 0.7F);
         level.sendParticles(ParticleTypes.LARGE_SMOKE, this.getX(), this.getY() + 1.0D, this.getZ(), 50, 0.5D, 1.0D, 0.5D, 0.05D);
     }
 
@@ -305,10 +305,10 @@ public class HerobrineEntity extends Monster
     private void teleportWithSmoke(ServerLevel level, Vec3 destination)
     {
         this.pursuit.reset(level);
-        HauntEffects.puffOfSmoke(level, this.position(), 20, DFTMSounds.BLINK, 1.0F, 1.0F);
+        HauntEffects.puffOfSmoke(level, this.position(), 20, DFTMSounds.BLINK.get(), 1.0F, 1.0F);
         this.teleportTo(destination.x, destination.y, destination.z);
         this.getNavigation().stop();
-        HauntEffects.puffOfSmoke(level, destination, 20, DFTMSounds.BLINK, 1.0F, 1.2F);
+        HauntEffects.puffOfSmoke(level, destination, 20, DFTMSounds.BLINK.get(), 1.0F, 1.2F);
     }
 
     //lightning
@@ -323,7 +323,7 @@ public class HerobrineEntity extends Monster
         }
         while (this.pendingStrikes.size() < count) {this.pendingStrikes.add(target.position().add(Mth.nextDouble(this.random, -4.0D, 4.0D), 0.0D, Mth.nextDouble(this.random, -4.0D, 4.0D)));}
         this.strikeTimer = STRIKE_WARNING_TICKS;
-        this.level().playSound(null, this.getX(), this.getY(), this.getZ(), DFTMSounds.HEROBRINE_CALL, SoundSource.HOSTILE, 1.5F, 1.3F);
+        this.level().playSound(null, this.getX(), this.getY(), this.getZ(), DFTMSounds.HEROBRINE_CALL.get(), SoundSource.HOSTILE, 1.5F, 1.3F);
     }
 
     private void tickStrikes(ServerLevel level)
@@ -357,7 +357,7 @@ public class HerobrineEntity extends Monster
             Vec3 spot = HauntSpots.findSightingSpot(victim, 7.0D, 11.0D, 0.0D, 180.0D);
             if (spot != null) {HerobrineApparitionEntity.spawn(level, spot, victim, HerobrineApparitionEntity.Mode.SHADE, 20 * 12);}
         }
-        level.playSound(null, this.getX(), this.getY(), this.getZ(), DFTMSounds.HEROBRINE_CALL, SoundSource.HOSTILE, 2.0F, 0.8F);
+        level.playSound(null, this.getX(), this.getY(), this.getZ(), DFTMSounds.HEROBRINE_CALL.get(), SoundSource.HOSTILE, 2.0F, 0.8F);
     }
 
     /** The players of the fight: alive, in survival or adventure, around the seal (or around him when he has none). */
@@ -371,7 +371,7 @@ public class HerobrineEntity extends Monster
     private void leave(ServerLevel level)
     {
         level.sendParticles(ParticleTypes.LARGE_SMOKE, this.getX(), this.getY() + 0.9D, this.getZ(), 40, 0.3D, 0.8D, 0.3D, 0.03D);
-        level.playSound(null, this.getX(), this.getY(), this.getZ(), DFTMSounds.VANISH, SoundSource.HOSTILE, 1.5F, 0.8F);
+        level.playSound(null, this.getX(), this.getY(), this.getZ(), DFTMSounds.VANISH.get(), SoundSource.HOSTILE, 1.5F, 0.8F);
         this.discard();
     }
 
@@ -447,8 +447,8 @@ public class HerobrineEntity extends Monster
     @Override public boolean removeWhenFarAway(double distSqr) {return false;}
     @Override public boolean canBeLeashed(Player player) {return false;}
     @Override protected boolean canRide(Entity vehicle) {return false;}
-    @Override protected SoundEvent getHurtSound(DamageSource source) {return DFTMSounds.HEROBRINE_HURT;}
-    @Override protected SoundEvent getDeathSound() {return DFTMSounds.HEROBRINE_DEATH;}
+    @Override protected SoundEvent getHurtSound(DamageSource source) {return DFTMSounds.HEROBRINE_HURT.get();}
+    @Override protected SoundEvent getDeathSound() {return DFTMSounds.HEROBRINE_DEATH.get();}
 
     //boss bar
     @Override public void startSeenByPlayer(ServerPlayer player)

@@ -112,7 +112,7 @@ public class SealShrines
         this.homes = new HashMap<>(homes);
     }
 
-    public static SealShrines get(MinecraftServer server) {return server.overworld().getAttachedOrCreate(DFTMAttachments.SEAL_SHRINES);}
+    public static SealShrines get(MinecraftServer server) {return DFTMAttachments.SEAL_SHRINES.get(server.overworld());}
 
     /** The shrine the maps lead to (planned or built), if any. */
     @Nullable public Shrine active()
@@ -406,7 +406,7 @@ public class SealShrines
     /** What the shrine is made of (its foundation and its buried chest aside). */
     public static boolean isShrineBlock(BlockState state)
     {
-        return isShrineStone(state) || state.is(DFTMBlocks.SEAL) || state.is(Blocks.SOUL_LANTERN) || state.is(Blocks.CHAIN) || state.is(BlockTags.CANDLES) || state.is(Blocks.DARK_OAK_SIGN);
+        return isShrineStone(state) || state.is(DFTMBlocks.SEAL.get()) || state.is(Blocks.SOUL_LANTERN) || state.is(Blocks.CHAIN) || state.is(BlockTags.CANDLES) || state.is(Blocks.DARK_OAK_SIGN);
     }
 
     /** The top of the ground, and what lies on it (a layer of snow, or nothing). */

@@ -1,5 +1,6 @@
 package fr.factionbedrock.dontfollowthemap.haunting;
 
+import fr.factionbedrock.dontfollowthemap.DontFollowTheMap;
 import fr.factionbedrock.dontfollowthemap.entity.EndermanDisguiseEntity;
 import fr.factionbedrock.dontfollowthemap.entity.HerobrineApparitionEntity;
 import fr.factionbedrock.dontfollowthemap.entity.ImitatorEntity;
@@ -7,7 +8,6 @@ import fr.factionbedrock.dontfollowthemap.entity.possessed.PossessableAnimals;
 import fr.factionbedrock.dontfollowthemap.network.HerobrineAppearedPayload;
 import fr.factionbedrock.dontfollowthemap.registry.DFTMEntities;
 import fr.factionbedrock.dontfollowthemap.registry.DFTMSounds;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
@@ -457,7 +457,7 @@ public class HauntEvents
     @Nullable private static Vec3 roomOnCorpse(ServerLevel level, Vec3 corpse)
     {
         BlockPos pos = BlockPos.containing(corpse);
-        AABB body = DFTMEntities.APPARITION.getDimensions().makeBoundingBox(corpse);
+        AABB body = DFTMEntities.APPARITION.get().getDimensions().makeBoundingBox(corpse);
         boolean held = !level.getFluidState(pos).isEmpty() || !level.noCollision(body.move(0.0D, -0.1D, 0.0D));
         if (!held)
         {
@@ -477,10 +477,10 @@ public class HauntEvents
     /** Herobrine appears all of a sudden here: his appearance sound, and the screens of the players around jolt (client/HauntedScreen). */
     public static void appearSuddenly(ServerLevel level, Vec3 pos)
     {
-        level.playSound(null, pos.x, pos.y, pos.z, DFTMSounds.HEROBRINE_APPEAR, SoundSource.HOSTILE, 1.0F, 1.0F);
+        level.playSound(null, pos.x, pos.y, pos.z, DFTMSounds.HEROBRINE_APPEAR.get(), SoundSource.HOSTILE, 1.0F, 1.0F);
         for (ServerPlayer nearby : level.getPlayers(player -> player.distanceToSqr(pos) < 24.0D * 24.0D))
         {
-            if (ServerPlayNetworking.canSend(nearby, HerobrineAppearedPayload.TYPE)) {ServerPlayNetworking.send(nearby, new HerobrineAppearedPayload());}
+            if (DontFollowTheMap.canSend(nearby)) {DontFollowTheMap.send(nearby, new HerobrineAppearedPayload());}
         }
     }
 

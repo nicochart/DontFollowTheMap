@@ -1,8 +1,6 @@
 package fr.factionbedrock.dontfollowthemap.gametest;
 
 import fr.factionbedrock.dontfollowthemap.DontFollowTheMap;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.CrashReport;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.CloudStatus;
@@ -23,6 +21,9 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
@@ -32,9 +33,8 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
- * Runs a client test with what DFTMClientGameTest uses of Fabric's client game test API, which 1.20.1's Fabric API lacks: on its own thread once the game is loaded,
- * the game closing once it passed (crashing, with what failed, otherwise). Unlike Fabric's, the game is not stopped between ticks: waiting n ticks waits for the client
- * and the server to both tick n times.
+ * Runs a client test with what DFTMClientGameTest uses of Fabric's client game test API: on its own thread once the game is loaded, the game closing once it passed
+ * (crashing, with what failed, otherwise). Unlike Fabric's, the game is not stopped between ticks: waiting n ticks waits for the client and the server to both tick n times.
  */
 public class ClientGameTestContext
 {
@@ -48,11 +48,12 @@ public class ClientGameTestContext
 
     public static void start(Consumer<ClientGameTestContext> test)
     {
-        ServerTickEvents.END_SERVER_TICK.register(server -> ticked(false));
-        ClientTickEvents.END_CLIENT_TICK.register(client ->
+        MinecraftForge.EVENT_BUS.addListener((TickEvent.ServerTickEvent event) -> {if (event.phase == TickEvent.Phase.END) {ticked(false);}});
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, TickEvent.ClientTickEvent.class, event ->
         {
+            if (event.phase != TickEvent.Phase.END) {return;}
             ticked(true);
-            if (started || client.getOverlay() != null) {return;}
+            if (started || Minecraft.getInstance().getOverlay() != null) {return;}
             started = true;
             Thread thread = new Thread(() -> run(test), "Client game test");
             thread.setDaemon(true);

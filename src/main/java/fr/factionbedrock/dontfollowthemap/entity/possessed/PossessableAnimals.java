@@ -4,7 +4,6 @@ import fr.factionbedrock.dontfollowthemap.config.DFTMConfig;
 import fr.factionbedrock.dontfollowthemap.mixin.LivingEntityMixin;
 import fr.factionbedrock.dontfollowthemap.registry.DFTMEntities;
 import fr.factionbedrock.dontfollowthemap.registry.DFTMSounds;
-import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
@@ -18,6 +17,7 @@ import net.minecraft.world.entity.animal.Sheep;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.scores.PlayerTeam;
+import net.minecraftforge.event.ForgeEventFactory;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
@@ -28,20 +28,20 @@ import java.util.function.Predicate;
 /** The animals Herobrine can take over, and how each one becomes its possessed self (and back) without anything showing. */
 public class PossessableAnimals
 {
-    public static final Kind<Sheep> SHEEP = new Kind<>(Sheep.class, EntityType.SHEEP, DFTMEntities.POSSESSED_SHEEP, config -> config.possessedSheep,
-            DFTMSounds.POSSESSED_SHEEP_AMBIENT, DFTMSounds.POSSESSED_SHEEP_ATTACK, (from, to) ->
+    public static final Kind<Sheep> SHEEP = new Kind<>(Sheep.class, EntityType.SHEEP, DFTMEntities.POSSESSED_SHEEP.get(), config -> config.possessedSheep,
+            DFTMSounds.POSSESSED_SHEEP_AMBIENT.get(), DFTMSounds.POSSESSED_SHEEP_ATTACK.get(), (from, to) ->
             {
                 to.setColor(from.getColor());
                 to.setSheared(from.isSheared());
             });
     //cows, pigs and chickens have no variants in 1.20.1
-    public static final Kind<Cow> COW = new Kind<>(Cow.class, EntityType.COW, DFTMEntities.POSSESSED_COW, config -> config.possessedCows,
-            DFTMSounds.POSSESSED_COW_AMBIENT, DFTMSounds.POSSESSED_COW_ATTACK, (from, to) -> {});
+    public static final Kind<Cow> COW = new Kind<>(Cow.class, EntityType.COW, DFTMEntities.POSSESSED_COW.get(), config -> config.possessedCows,
+            DFTMSounds.POSSESSED_COW_AMBIENT.get(), DFTMSounds.POSSESSED_COW_ATTACK.get(), (from, to) -> {});
     //its saddle is no equipment in 1.20.1: the conversion doesn't keep it
-    public static final Kind<Pig> PIG = new Kind<>(Pig.class, EntityType.PIG, DFTMEntities.POSSESSED_PIG, config -> config.possessedPigs,
-            DFTMSounds.POSSESSED_PIG_AMBIENT, DFTMSounds.POSSESSED_PIG_ATTACK, (from, to) -> {if (from.isSaddled()) {to.equipSaddle(null);}});
-    public static final Kind<Chicken> CHICKEN = new Kind<>(Chicken.class, EntityType.CHICKEN, DFTMEntities.POSSESSED_CHICKEN, config -> config.possessedChickens,
-            DFTMSounds.POSSESSED_CHICKEN_AMBIENT, DFTMSounds.POSSESSED_CHICKEN_ATTACK, (from, to) -> to.eggTime = from.eggTime);
+    public static final Kind<Pig> PIG = new Kind<>(Pig.class, EntityType.PIG, DFTMEntities.POSSESSED_PIG.get(), config -> config.possessedPigs,
+            DFTMSounds.POSSESSED_PIG_AMBIENT.get(), DFTMSounds.POSSESSED_PIG_ATTACK.get(), (from, to) -> {if (from.isSaddled()) {to.equipSaddle(null);}});
+    public static final Kind<Chicken> CHICKEN = new Kind<>(Chicken.class, EntityType.CHICKEN, DFTMEntities.POSSESSED_CHICKEN.get(), config -> config.possessedChickens,
+            DFTMSounds.POSSESSED_CHICKEN_AMBIENT.get(), DFTMSounds.POSSESSED_CHICKEN_ATTACK.get(), (from, to) -> to.eggTime = from.eggTime);
     public static final List<Kind<?>> ALL = List.of(SHEEP, COW, PIG, CHICKEN);
 
     /** The kinds the config allows the haunting to possess. */
@@ -91,7 +91,7 @@ public class PossessableAnimals
         /**
          * What 1.21.11's Mob.convertTo does to a single mob, equipment kept (1.20.1's keeps less: neither the motion, the leash, the effects, the age, the tags nor the team),
          * but for what can't be on these animals or shows nowhere, and the drop chances that 1.20.1 keeps to itself. As there, this animal's looks are carried over
-         * before the new one joins the level (1.20.1's adds it first: it would show its default looks for a tick), and Fabric's conversion event lets other mods
+         * before the new one joins the level (1.20.1's adds it first: it would show its default looks for a tick), and Forge's conversion event lets other mods
          * carry over what they attached to it.
          */
         @Nullable private <T extends A> T convert(A from, EntityType<T> type)
@@ -136,7 +136,7 @@ public class PossessableAnimals
                 from.level().getScoreboard().removePlayerFromTeam(from.getStringUUID(), team);
             }
             this.copy(from, to);
-            ServerLivingEntityEvents.MOB_CONVERSION.invoker().onConversion(from, to, true);
+            ForgeEventFactory.onLivingConvert(from, to);
             from.level().addFreshEntity(to);
             from.discard();
             return to;

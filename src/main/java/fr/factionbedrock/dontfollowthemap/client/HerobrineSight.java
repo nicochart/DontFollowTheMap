@@ -1,11 +1,12 @@
 package fr.factionbedrock.dontfollowthemap.client;
 
+import fr.factionbedrock.dontfollowthemap.DontFollowTheMap;
 import fr.factionbedrock.dontfollowthemap.entity.HerobrineApparitionEntity;
 import fr.factionbedrock.dontfollowthemap.mixin.GameRendererFovMixin;
 import fr.factionbedrock.dontfollowthemap.network.HerobrineSeenPayload;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
@@ -53,7 +54,8 @@ public class HerobrineSight
 
     private static void tell(int entityId, boolean seen)
     {
-        if (ClientPlayNetworking.canSend(HerobrineSeenPayload.TYPE)) {ClientPlayNetworking.send(new HerobrineSeenPayload(entityId, seen));}
+        ClientPacketListener connection = Minecraft.getInstance().getConnection();
+        if (connection != null && DontFollowTheMap.CHANNEL.isRemotePresent(connection.getConnection())) {DontFollowTheMap.CHANNEL.sendToServer(new HerobrineSeenPayload(entityId, seen));}
     }
 
     /** On the screen, within angleFactor times the angle he can be seen in from that far, with nothing in between. */

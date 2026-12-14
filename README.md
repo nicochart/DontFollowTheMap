@@ -1,6 +1,6 @@
 # Don't Follow the Map
 
-A Herobrine horror mod for **Fabric / Minecraft 1.20.1**. *Le français suit l'anglais.*
+A Herobrine horror mod for **Forge / Minecraft 1.20.1**. *Le français suit l'anglais.*
 
 Something is haunting your world. At first it only watches, from afar. Then it comes closer: to your torches,
 to your bed, to your house. One day it leaves you a map. You really shouldn't follow it.
@@ -61,12 +61,12 @@ that shouldn't be there (`false` for the game's own).
 
 ## Building and testing
 
-Requires JDK 25 to build. The game runs on Java 17: the run tasks need a JDK 17 that Gradle can find (one downloaded by IntelliJ will do).
+Requires JDK 17.
 
 ```
 ./gradlew build               # jar in build/libs
 ./gradlew runClient           # play
-./gradlew runGameTest         # server game tests (every event, every possessed animal, the shrine, the fight)
+./gradlew runGameTestServer   # server game tests (every event, every possessed animal, the shrine, the fight)
 ./gradlew runClientGameTest   # renders everything, screenshots in build/run/clientGameTest/screenshots
 ```
 
@@ -83,10 +83,9 @@ All rights reserved, see [LICENSE](LICENSE).
 
 # Don't Follow the Map (FR)
 
-Un mod d'horreur sur Herobrine pour **Fabric / Minecraft 1.20.1**. Quelque chose hante ton monde : d'abord de loin,
+Un mod d'horreur sur Herobrine pour **Forge / Minecraft 1.20.1**. Quelque chose hante ton monde : d'abord de loin,
 puis de plus en plus près (tes torches, ton lit, ta maison). Un jour, il te laisse une carte. Tu ne devrais vraiment
 pas la suivre : elle mène à un sceau qui le retient, et le briser le libère pour un vrai combat.
 
-La progression, la configuration et les commandes sont décrites ci-dessus. Compilation : `./gradlew build` (JDK 25 ;
-le jeu tourne sur Java 17, qu'un JDK téléchargé par IntelliJ suffit à fournir aux tâches `run*`), tests en jeu :
-`./gradlew runGameTest` et `./gradlew runClientGameTest`.
+La progression, la configuration et les commandes sont décrites ci-dessus. Compilation : `./gradlew build` (JDK 17),
+tests en jeu : `./gradlew runGameTestServer` et `./gradlew runClientGameTest`.

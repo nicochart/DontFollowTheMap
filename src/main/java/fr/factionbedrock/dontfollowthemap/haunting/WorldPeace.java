@@ -19,12 +19,12 @@ public record WorldPeace(int defeats, long defeatedAt)
             Codec.LONG.optionalFieldOf("defeated_at", 0L).forGetter(WorldPeace::defeatedAt)
     ).apply(instance, WorldPeace::new));
 
-    public static WorldPeace get(MinecraftServer server) {return server.overworld().getAttachedOrElse(DFTMAttachments.WORLD_PEACE, new WorldPeace(0, 0L));}
+    public static WorldPeace get(MinecraftServer server) {return DFTMAttachments.WORLD_PEACE.getExisting(server.overworld()).orElse(new WorldPeace(0, 0L));}
 
     public static WorldPeace onHerobrineDefeated(MinecraftServer server, long now)
     {
         WorldPeace peace = new WorldPeace(get(server).defeats + 1, now);
-        server.overworld().setAttached(DFTMAttachments.WORLD_PEACE, peace);
+        DFTMAttachments.WORLD_PEACE.set(server.overworld(), peace);
         return peace;
     }
 

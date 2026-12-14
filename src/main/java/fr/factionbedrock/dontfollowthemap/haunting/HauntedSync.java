@@ -1,7 +1,7 @@
 package fr.factionbedrock.dontfollowthemap.haunting;
 
+import fr.factionbedrock.dontfollowthemap.DontFollowTheMap;
 import fr.factionbedrock.dontfollowthemap.network.HauntedPayload;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.HashMap;
@@ -15,8 +15,8 @@ public class HauntedSync
 
     public static void update(ServerPlayer player, boolean haunted)
     {
-        if (Boolean.valueOf(haunted).equals(SENT.get(player.getUUID())) || !ServerPlayNetworking.canSend(player, HauntedPayload.TYPE)) {return;}
-        ServerPlayNetworking.send(player, new HauntedPayload(haunted));
+        if (Boolean.valueOf(haunted).equals(SENT.get(player.getUUID())) || !DontFollowTheMap.canSend(player)) {return;}
+        DontFollowTheMap.send(player, new HauntedPayload(haunted));
         SENT.put(player.getUUID(), haunted);
     }
 
